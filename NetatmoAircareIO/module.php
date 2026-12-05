@@ -45,7 +45,10 @@ class NetatmoAircareIO extends IPSModule
 
         $this->RegisterPropertyString('hook', '/hook/' . __CLASS__);
 
-        $this->RegisterPropertyInteger('UpdateDataInterval', '5');
+        $this->RegisterPropertyBoolean('register_webhook', false);
+        $this->RegisterPropertyString('webhook_baseurl', '');
+
+        $this->RegisterPropertyInteger('UpdateDataInterval', 5);
 
         $this->RegisterPropertyInteger('OAuth_Type', self::$CONNECTION_UNDEFINED);
 
@@ -61,6 +64,7 @@ class NetatmoAircareIO extends IPSModule
         $this->RegisterTimer('UpdateData', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "UpdateData", "");');
 
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+        $this->RegisterMessage(0, IPS_KERNELSHUTDOWN);
     }
 
     public function Destroy()
@@ -110,9 +114,20 @@ class NetatmoAircareIO extends IPSModule
                     $this->SendDebug(__FUNCTION__, '"hook" is already used', 0);
                     $r[] = $this->Translate('Webhook is already in use');
                 }
+                $register_webhook = $this->ReadPropertyBoolean('register_webhook');
+                if ($register_webhook) {
+                    if ($hook == '') {
+                        $this->SendDebug(__FUNCTION__, '"hook" is empty', 0);
+                        $r[] = $this->Translate('Webhook must be specified');
+                    }
+                    if ($this->GetWebhookBaseUrl() == '') {
+                        $this->SendDebug(__FUNCTION__, '"webhook_baseurl" is not given', 0);
+                        $r[] = $this->Translate('Neither the base URL is specified nor an active connect service is available');
+                    }
+                }
                 break;
             case self::$CONNECTION_OAUTH:
-                $this->SendDebug(__FUNCTION__, '"oauth_type" ' . $connection_type . '(OAUTH) is not currently operational', 0);
+                $this->SendDebug(__FUNCTION__, '"oauth_type" ' . $oauth_type . '(OAUTH) is not currently operational', 0);
                 $r[] = $this->Translate('Connection type \'via IP-Symcon Connect\' is currently not operational');
                 break;
             default:
@@ -137,7 +152,20 @@ class NetatmoAircareIO extends IPSModule
                     $this->RegisterHook($hook);
                 }
             }
-            $this->MaintainTimer('UpdateData', 1000);
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false && $this->CheckStatus() != self::$STATUS_INVALID) {
+                if ($oauth_type == self::$CONNECTION_DEVELOPER) {
+                    IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ', "AddWebhook", "");');
+                }
+                $this->MaintainTimer('UpdateData', 1000);
+            }
+        }
+        if ($message == IPS_KERNELSHUTDOWN) {
+            $register_webhook = $this->ReadPropertyBoolean('register_webhook');
+            if ($register_webhook && $this->GetBuffer('ApiAccessToken') != '') {
+                $this->LogMessage('drop webhook', KL_NOTIFY);
+                $this->DropWebhook();
+            }
         }
     }
 
@@ -202,6 +230,12 @@ class NetatmoAircareIO extends IPSModule
                 if ($hook != '') {
                     $this->RegisterHook($hook);
                 }
+                $register_webhook = $this->ReadPropertyBoolean('register_webhook');
+                if ($register_webhook) {
+                    $this->AddWebhook();
+                } else {
+                    $this->DropWebhook();
+                }
             }
             $this->MaintainTimer('UpdateData', 1000);
         }
@@ -209,8 +243,8 @@ class NetatmoAircareIO extends IPSModule
 
     protected function ProcessHookData()
     {
-        $this->SendDebug(__FUNCTION__, '_SERVER=' . print_r($_SERVER, true), 0);
-        $this->SendDebug(__FUNCTION__, '_GET=' . print_r($_GET, true), 0);
+        $this->SendDebug(__FUNCTION__, '_SERVER=' . $this->MaskDebug($_SERVER), 0);
+        $this->SendDebug(__FUNCTION__, '_GET=' . $this->MaskDebug($_GET), 0);
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
@@ -234,9 +268,21 @@ class NetatmoAircareIO extends IPSModule
         if (substr($basename, 0, 1) == '/') {
             $basename = substr($basename, 1);
         }
+        $this->SendDebug(__FUNCTION__, 'basename=' . $basename, 0);
+        if ($basename == 'event') {
+            $this->ProcessHook_Event();
+            return;
+        }
         if ($basename == 'oauth') {
-            $this->OAuthStep2($_GET);
-            if ($this->GetStatus() == IS_ACTIVE) {
+            if ($this->CheckOAuthState((string) ($_GET['state'] ?? '')) == false) {
+                http_response_code(400);
+                echo $this->Translate('Login link is invalid, expired or has already been used - please reload the instance configuration and restart the login');
+                return;
+            }
+            if ($this->OAuthStep2($_GET)) {
+                $this->ClearOAuthState();
+                // offene Instanz-Konfigurationen neu aufbauen, damit der Login-Button den neuen state enthält
+                $this->ReloadForm();
                 echo $this->Translate('Login was successful');
             } else {
                 echo $this->Translate('Login was not successful');
@@ -247,14 +293,9 @@ class NetatmoAircareIO extends IPSModule
         die('File not found!');
     }
 
-    private function random_string($length)
+    private function MaskDebug($data)
     {
-        $result = '';
-        $characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-        for ($i = 0; $i < $length; $i++) {
-            $result .= substr($characters, rand(0, strlen($characters)), 1);
-        }
-        return $result;
+        return $this->MaskSecrets($data, [], ['code']);
     }
 
     private function build_url($url, $params)
@@ -292,7 +333,7 @@ class NetatmoAircareIO extends IPSModule
                 'client_id'    => $this->ReadPropertyString('Netatmo_Client'),
                 'redirect_uri' => $this->GetOAuthRedirectUri(),
                 'scope'        => implode(' ', self::$scopes),
-                'state'        => $this->random_string(16),
+                'state'        => $this->GetOAuthState(),
             ];
             $url = $this->build_url('https://' . self::$api_server . '/oauth2/authorize', $params);
         }
@@ -304,7 +345,7 @@ class NetatmoAircareIO extends IPSModule
     {
         $url = 'https://oauth.ipmagic.de/access_token/' . $this->oauthIdentifer;
         $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
-        $this->SendDebug(__FUNCTION__, '    content=' . print_r($content, true), 0);
+        $this->SendDebug(__FUNCTION__, '    content=' . $this->MaskDebug($content), 0);
 
         $statuscode = 0;
         $err = '';
@@ -323,8 +364,8 @@ class NetatmoAircareIO extends IPSModule
         $duration = round(microtime(true) - $time_start, 2);
         $httpcode = 0;
         if ($cdata == false) {
-            $this->LogMessage('file_get_contents() failed: url=' . $url . ', context=' . print_r($context, true), KL_WARNING);
-            $this->SendDebug(__FUNCTION__, 'file_get_contents() failed: url=' . $url . ', context=' . print_r($context, true), 0);
+            $this->LogMessage('file_get_contents() failed: url=' . $url, KL_WARNING);
+            $this->SendDebug(__FUNCTION__, 'file_get_contents() failed: url=' . $url, 0);
         } else {
             if (IPS_GetKernelVersion() >= 8.5) {
                 $http_response_header = http_get_last_response_headers();
@@ -336,7 +377,7 @@ class NetatmoAircareIO extends IPSModule
             }
         }
         $this->SendDebug(__FUNCTION__, ' => httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);
-        $this->SendDebug(__FUNCTION__, '    cdata=' . $cdata, 0);
+        $this->SendDebug(__FUNCTION__, '    cdata=' . $this->MaskDebug($cdata), 0);
 
         if ($httpcode != 200) {
             if ($httpcode == 401) {
@@ -358,12 +399,12 @@ class NetatmoAircareIO extends IPSModule
             $statuscode = self::$IS_NODATA;
             $err = 'no data';
         } else {
-            $jdata = json_decode($cdata, true);
-            if ($jdata == '') {
+            $jdata = @json_decode((string) $cdata, true);
+            if ($jdata == false) {
                 $statuscode = self::$IS_INVALIDDATA;
                 $err = 'malformed response';
             } else {
-                if (!isset($jdata['refresh_token'])) {
+                if (isset($jdata['refresh_token']) == false) {
                     $statuscode = self::$IS_INVALIDDATA;
                     $err = 'malformed response';
                 }
@@ -379,16 +420,16 @@ class NetatmoAircareIO extends IPSModule
 
     private function FetchRefreshToken($code)
     {
-        $this->SendDebug(__FUNCTION__, 'code=' . $code, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('code=' . $code), 0);
         $jdata = $this->Call4AccessToken(['code' => $code]);
         if ($jdata == false) {
             $this->SendDebug(__FUNCTION__, 'got no token', 0);
             $this->SetBuffer('ApiAccessToken', '');
             return false;
         }
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-        $access_token = $jdata['access_token'];
-        $expiration = time() + $jdata['expires_in'];
+        $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
+        $access_token = $jdata['access_token'] ?? '';
+        $expiration = time() + ($jdata['expires_in'] ?? 0);
         $refresh_token = $jdata['refresh_token'];
         $this->FetchAccessToken($access_token, $expiration);
         return $refresh_token;
@@ -399,10 +440,10 @@ class NetatmoAircareIO extends IPSModule
         if ($access_token == '' && $expiration == 0) {
             $data = $this->GetBuffer('ApiAccessToken');
             if ($data != '') {
-                $jtoken = json_decode($data, true);
-                $access_token = isset($jtoken['access_token']) ? $jtoken['access_token'] : '';
-                $expiration = isset($jtoken['expiration']) ? $jtoken['expiration'] : 0;
-                $type = isset($jtoken['type']) ? $jtoken['type'] : self::$CONNECTION_UNDEFINED;
+                $jtoken = @json_decode((string) $data, true);
+                $access_token = $jtoken['access_token'] ?? '';
+                $expiration = $jtoken['expiration'] ?? 0;
+                $type = $jtoken['type'] ?? self::$CONNECTION_UNDEFINED;
                 if ($type != self::$CONNECTION_OAUTH) {
                     if ($type != self::$CONNECTION_UNDEFINED) {
                         $this->WriteAttributeString('ApiRefreshToken', '');
@@ -416,14 +457,14 @@ class NetatmoAircareIO extends IPSModule
                     $access_token = '';
                 }
                 if ($access_token != '') {
-                    $this->SendDebug(__FUNCTION__, 'access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+                    $this->SendDebug(__FUNCTION__, $this->MaskDebug('access_token=' . $access_token) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
                     return $access_token;
                 }
             } else {
                 $this->SendDebug(__FUNCTION__, 'no saved access_token', 0);
             }
             $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
-            $this->SendDebug(__FUNCTION__, 'refresh_token=' . $refresh_token, 0);
+            $this->SendDebug(__FUNCTION__, $this->MaskDebug('refresh_token=' . $refresh_token), 0);
             if ($refresh_token == '') {
                 $this->SendDebug(__FUNCTION__, 'has no refresh_token', 0);
                 $this->WriteAttributeString('ApiRefreshToken', '');
@@ -438,15 +479,15 @@ class NetatmoAircareIO extends IPSModule
                 $this->SetBuffer('ApiAccessToken', '');
                 return false;
             }
-            $access_token = $jdata['access_token'];
-            $expiration = time() + $jdata['expires_in'];
+            $access_token = $jdata['access_token'] ?? '';
+            $expiration = time() + ($jdata['expires_in'] ?? 0);
             if (isset($jdata['refresh_token'])) {
                 $refresh_token = $jdata['refresh_token'];
-                $this->SendDebug(__FUNCTION__, 'new refresh_token=' . $refresh_token, 0);
+                $this->SendDebug(__FUNCTION__, $this->MaskDebug('new refresh_token=' . $refresh_token), 0);
                 $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
             }
         }
-        $this->SendDebug(__FUNCTION__, 'new access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('new access_token=' . $access_token) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
         $jtoken = [
             'access_token' => $access_token,
             'expiration'   => $expiration,
@@ -458,8 +499,8 @@ class NetatmoAircareIO extends IPSModule
 
     protected function ProcessOAuthData()
     {
-        if (!isset($_GET['code'])) {
-            $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . print_r($_GET, true), 0);
+        if (isset($_GET['code']) == false) {
+            $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskDebug($_GET), 0);
             $this->WriteAttributeString('ApiRefreshToken', '');
             $this->SetBuffer('ApiAccessToken', '');
             $this->MaintainTimer('UpdateData', 0);
@@ -470,7 +511,7 @@ class NetatmoAircareIO extends IPSModule
         if ($refresh_token === false) {
             $refresh_token = '';
         }
-        $this->SendDebug(__FUNCTION__, 'refresh_token=' . $refresh_token, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         if ($this->GetStatus() == self::$IS_NOLOGIN) {
             $this->MaintainTimer('UpdateData', 1000);
@@ -554,7 +595,7 @@ class NetatmoAircareIO extends IPSModule
                 'name'    => 'Netatmo_Secret',
                 'caption' => 'Client Secret'
             ];
-            if (!defined('GRANT_PASSWORD')) {
+            if (defined('GRANT_PASSWORD') == false) {
                 if ($this->GetConnectUrl() == false) {
                     $items[] = [
                         'type'    => 'Label',
@@ -588,6 +629,44 @@ class NetatmoAircareIO extends IPSModule
                 'type'    => 'ExpansionPanel',
                 'items'   => $items,
                 'caption' => 'Netatmo Access-Details'
+            ];
+
+            $items = [
+                [
+                    'type'    => 'Label',
+                    'caption' => 'Webhook for receive data from Netatmo (must be reachable from internet)'
+                ],
+                [
+                    'type'    => 'Label',
+                    'bold'    => true,
+                    'caption' => 'Note: still incomplete - received events are only output in the debug, not yet evaluated',
+                ],
+                [
+                    'type'    => 'CheckBox',
+                    'name'    => 'register_webhook',
+                    'caption' => 'Register Webhook'
+                ],
+                [
+                    'type'    => 'Label',
+                    'caption' => $this->Translate('the base-URL will extended with') . ' "' . $this->ReadPropertyString('hook') . '/event"'
+                ],
+                [
+                    'type'    => 'ValidationTextBox',
+                    'width'   => '400px',
+                    'name'    => 'webhook_baseurl',
+                    'caption' => 'Base-URL'
+                ],
+            ];
+            if ($this->GetConnectUrl() != false) {
+                $items[] = [
+                    'type'    => 'Label',
+                    'caption' => ' ... if not given, the Connect-URL is used'
+                ];
+            }
+            $formElements[] = [
+                'type'    => 'ExpansionPanel',
+                'items'   => $items,
+                'caption' => 'Webhook settings'
             ];
         }
         if ($oauth_type == self::$CONNECTION_OAUTH) {
@@ -672,6 +751,26 @@ class NetatmoAircareIO extends IPSModule
 
         $oauth_type = $this->ReadPropertyInteger('OAuth_Type');
         if ($oauth_type == self::$CONNECTION_DEVELOPER) {
+            $items[] = [
+                'type'  => 'RowLayout',
+                'items' => [
+                    [
+                        'type'    => 'Button',
+                        'caption' => 'Register Webhook',
+                        'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "AddWebhook", "");',
+                    ],
+                    [
+                        'type'    => 'Button',
+                        'caption' => 'Drop Webhook',
+                        'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "DropWebhook", "");',
+                    ],
+                    [
+                        'type'    => 'Button',
+                        'caption' => 'Show registered webhooks',
+                        'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ListWebhooks", "");',
+                    ],
+                ],
+            ];
             if ($this->GetConnectUrl() == false) {
                 $items[] = [
                     'type'     => 'PopupButton',
@@ -717,7 +816,7 @@ class NetatmoAircareIO extends IPSModule
             'items'     => $items,
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -735,6 +834,19 @@ class NetatmoAircareIO extends IPSModule
                 break;
             case 'SetRefreshToken':
                 $this->SetRefreshToken($value);
+                break;
+            case 'AddWebhook':
+                if ($this->ReadPropertyBoolean('register_webhook') == false) {
+                    $this->PopupMessage($this->Translate('Registration of the webhook is not enabled (setting "Register Webhook" must be saved first)'));
+                    break;
+                }
+                $this->AddWebhook();
+                break;
+            case 'DropWebhook':
+                $this->DropWebhook();
+                break;
+            case 'ListWebhooks':
+                $this->ListWebhooks();
                 break;
             default:
                 $r = false;
@@ -772,7 +884,7 @@ class NetatmoAircareIO extends IPSModule
             return;
         }
 
-        $jdata = json_decode($data, true);
+        $jdata = @json_decode((string) $data, true);
         $this->SendDebug(__FUNCTION__, 'data=' . print_r($jdata, true), 0);
 
         $ret = '';
@@ -798,12 +910,24 @@ class NetatmoAircareIO extends IPSModule
         return $this->GetConnectUrl() . $this->ReadPropertyString('hook') . '/oauth';
     }
 
+    private function HasValidAccessToken()
+    {
+        $jtoken = @json_decode((string) $this->GetBuffer('ApiAccessToken'), true);
+        $access_token = $jtoken['access_token'] ?? '';
+        $expiration = $jtoken['expiration'] ?? 0;
+        return $access_token != '' && $expiration > time();
+    }
+
     private function OAuthStep2($data)
     {
         if (isset($data['code']) == false) {
-            $this->SendDebug(__FUNCTION__, 'item "code" ist missing in data=' . print_r($data, true), 0);
-            $this->MaintainStatus(self::$IS_INVALIDDATA);
-            $this->SetMultiBuffer('LastData', '');
+            $this->SendDebug(__FUNCTION__, 'item "code" ist missing in data=' . $this->MaskDebug($data), 0);
+            if ($this->HasValidAccessToken()) {
+                $this->SendDebug(__FUNCTION__, 'valid access_token exists, status unchanged', 0);
+            } else {
+                $this->MaintainStatus(self::$IS_INVALIDDATA);
+                $this->SetMultiBuffer('LastData', '');
+            }
             return false;
         }
 
@@ -824,7 +948,7 @@ class NetatmoAircareIO extends IPSModule
             'scope'         => implode(' ', self::$scopes),
         ];
 
-        $this->SendDebug(__FUNCTION__, 'postfields=' . print_r($postfields, true), 0);
+        $this->SendDebug(__FUNCTION__, 'postfields=' . $this->MaskDebug($postfields), 0);
         $header = $this->build_header($headerfields);
         $postdata = http_build_query($postfields);
 
@@ -832,26 +956,31 @@ class NetatmoAircareIO extends IPSModule
         $err = '';
         $statuscode = $this->do_HttpRequest($url, $header, $postdata, 'POST', $data, $err);
         if ($statuscode == 0) {
-            $params = json_decode($data, true);
-            $this->SendDebug(__FUNCTION__, 'params=' . print_r($params, true), 0);
-            if ($params['access_token'] == '') {
+            $params = @json_decode((string) $data, true);
+            $this->SendDebug(__FUNCTION__, 'params=' . $this->MaskDebug($params), 0);
+            if (($params['access_token'] ?? '') == '') {
                 $statuscode = self::$IS_INVALIDDATA;
                 $err = "no 'access_token' in response";
             }
         }
 
         if ($statuscode) {
-            $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
             $this->SendDebug(__FUNCTION__, $err, 0);
-            $this->MaintainStatus($statuscode);
-            $this->SetMultiBuffer('LastData', '');
+            if ($this->HasValidAccessToken()) {
+                // z. B. doppelter Callback: der Code ist bereits eingelöst
+                $this->SendDebug(__FUNCTION__, 'valid access_token exists, status unchanged', 0);
+            } else {
+                $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
+                $this->MaintainStatus($statuscode);
+                $this->SetMultiBuffer('LastData', '');
+            }
             return false;
         }
 
         $access_token = $params['access_token'];
-        $expires_in = $params['expires_in'];
+        $expires_in = $params['expires_in'] ?? 0;
         $expiration = time() + $expires_in - 60;
-        $this->SendDebug(__FUNCTION__, 'new access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('new access_token=' . $access_token) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
         $jtoken = [
             'access_token' => $access_token,
             'expiration'   => $expiration,
@@ -861,11 +990,15 @@ class NetatmoAircareIO extends IPSModule
 
         if (isset($params['refresh_token'])) {
             $refresh_token = $params['refresh_token'];
-            $this->SendDebug(__FUNCTION__, 'new refresh_token=' . $refresh_token, 0);
+            $this->SendDebug(__FUNCTION__, $this->MaskDebug('new refresh_token=' . $refresh_token), 0);
             $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         }
 
         $this->MaintainStatus(IS_ACTIVE);
+        $this->MaintainTimer('UpdateData', 1000);
+        $this->do_AddWebhook($access_token);
+
+        return true;
     }
 
     private function GetApiAccessToken()
@@ -881,10 +1014,10 @@ class NetatmoAircareIO extends IPSModule
                 $client_id = $this->ReadPropertyString('Netatmo_Client');
                 $client_secret = $this->ReadPropertyString('Netatmo_Secret');
 
-                $jtoken = json_decode($this->GetBuffer('ApiAccessToken'), true);
-                $access_token = isset($jtoken['access_token']) ? $jtoken['access_token'] : '';
-                $expiration = isset($jtoken['expiration']) ? $jtoken['expiration'] : 0;
-                $type = isset($jtoken['type']) ? $jtoken['type'] : self::$CONNECTION_UNDEFINED;
+                $jtoken = @json_decode((string) $this->GetBuffer('ApiAccessToken'), true);
+                $access_token = $jtoken['access_token'] ?? '';
+                $expiration = $jtoken['expiration'] ?? 0;
+                $type = $jtoken['type'] ?? self::$CONNECTION_UNDEFINED;
                 if ($type != self::$CONNECTION_DEVELOPER) {
                     if ($type != self::$CONNECTION_UNDEFINED) {
                         $this->WriteAttributeString('ApiRefreshToken', '');
@@ -931,9 +1064,9 @@ class NetatmoAircareIO extends IPSModule
                     $err = '';
                     $statuscode = $this->do_HttpRequest($url, '', $postdata, 'POST', $data, $err);
                     if ($statuscode == 0) {
-                        $params = json_decode($data, true);
-                        $this->SendDebug(__FUNCTION__, 'params=' . print_r($params, true), 0);
-                        if ($params['access_token'] == '') {
+                        $params = @json_decode((string) $data, true);
+                        $this->SendDebug(__FUNCTION__, 'params=' . $this->MaskDebug($params), 0);
+                        if (($params['access_token'] ?? '') == '') {
                             $statuscode = self::$IS_INVALIDDATA;
                             $err = "no 'access_token' in response";
                         }
@@ -948,9 +1081,9 @@ class NetatmoAircareIO extends IPSModule
                     }
 
                     $access_token = $params['access_token'];
-                    $expires_in = $params['expires_in'];
+                    $expires_in = $params['expires_in'] ?? 0;
                     $expiration = time() + $expires_in - 60;
-                    $this->SendDebug(__FUNCTION__, 'new access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+                    $this->SendDebug(__FUNCTION__, $this->MaskDebug('new access_token=' . $access_token) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
                     $jtoken = [
                         'access_token' => $access_token,
                         'expiration'   => $expiration,
@@ -960,11 +1093,12 @@ class NetatmoAircareIO extends IPSModule
 
                     if (isset($params['refresh_token'])) {
                         $refresh_token = $params['refresh_token'];
-                        $this->SendDebug(__FUNCTION__, 'new refresh_token=' . $refresh_token, 0);
+                        $this->SendDebug(__FUNCTION__, $this->MaskDebug('new refresh_token=' . $refresh_token), 0);
                         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
                     }
 
                     $this->MaintainStatus(IS_ACTIVE);
+                    $this->do_AddWebhook($access_token);
                 }
                 break;
             default:
@@ -1008,9 +1142,9 @@ class NetatmoAircareIO extends IPSModule
         $err = '';
         $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
         if ($statuscode == 0) {
-            $jdata = json_decode($data, true);
+            $jdata = @json_decode((string) $data, true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-            $status = $jdata['status'];
+            $status = $jdata['status'] ?? '';
             if ($status != 'ok') {
                 $err = 'got status "' . $status . '"';
                 $statuscode = self::$IS_INVALIDDATA;
@@ -1059,17 +1193,17 @@ class NetatmoAircareIO extends IPSModule
     private function ClearToken()
     {
         $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
-        $this->SendDebug(__FUNCTION__, 'clear refresh_token=' . $refresh_token, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', '');
 
         $access_token = $this->GetApiAccessToken();
-        $this->SendDebug(__FUNCTION__, 'clear access_token=' . $access_token, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear access_token=' . $access_token), 0);
         $this->SetBuffer('ApiAccessToken', '');
     }
 
     private function SetRefreshToken($refresh_token)
     {
-        $this->SendDebug(__FUNCTION__, 'set refresh_token=' . $refresh_token, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('set refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         $jtoken = [
             'access_token' => '',
@@ -1081,16 +1215,249 @@ class NetatmoAircareIO extends IPSModule
         $this->ReloadForm();
     }
 
+    private function GetWebhookBaseUrl()
+    {
+        $webhook_baseurl = $this->ReadPropertyString('webhook_baseurl');
+        if ($webhook_baseurl == '') {
+            $webhook_baseurl = (string) $this->GetConnectUrl();
+        }
+        return $webhook_baseurl;
+    }
+
+    private function GetWebhookUrl()
+    {
+        $webhook_baseurl = $this->GetWebhookBaseUrl();
+        $hook = $this->ReadPropertyString('hook');
+        if ($webhook_baseurl == '' || $hook == '') {
+            return '';
+        }
+        return $webhook_baseurl . $hook . '/event';
+    }
+
+    private function ProcessHook_Event()
+    {
+        $data = (string) file_get_contents('php://input');
+        $this->SendDebug(__FUNCTION__, 'method=' . ($_SERVER['REQUEST_METHOD'] ?? '') . ', data="' . $data . '"', 0);
+
+        $x_netatmo_secret = $_SERVER['HTTP_X_NETATMO_SECRET'] ?? '';
+        if ($data == '' || $x_netatmo_secret == '') {
+            $this->SendDebug(__FUNCTION__, 'missing data or signature', 0);
+            http_response_code(400);
+            die('missing data');
+        }
+
+        // HMAC-SHA256 über die Rohdaten mit dem Client-Secret der App
+        $client_secret = $this->ReadPropertyString('Netatmo_Secret');
+        $hash = hash_hmac('sha256', $data, $client_secret);
+        if (hash_equals($hash, $x_netatmo_secret) == false) {
+            $this->SendDebug(__FUNCTION__, 'signature mismatch', 0);
+            $this->LogMessage('webhook: signature mismatch', KL_WARNING);
+            http_response_code(401);
+            die('bad data');
+        }
+        $this->SendDebug(__FUNCTION__, 'signature ok', 0);
+
+        $jdata = @json_decode($data, true);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'malformed data', 0);
+            http_response_code(406);
+            die('malformed data');
+        }
+        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+
+        $this->SetBuffer('LastWebhookData', json_encode(['tstamp' => time(), 'data' => $jdata]));
+
+        http_response_code(200);
+
+        $push_type = $jdata['push_type'] ?? '';
+        switch ($push_type) {
+            case 'webhook_activation':
+                // Bestätigung der Registrierung, enthält keine Daten
+                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ' (registration confirmed)', 0);
+                break;
+            case 'webhook_deletion':
+                // Bestätigung der Löschung; kommt ggf. verzögert bzw. mehrfach, deshalb keine Auswertung
+                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ' (deletion confirmed)', 0);
+                break;
+            default:
+                // Aufbau der Meldungen zu Aircare noch unbekannt, deshalb (noch) keine Auswertung
+                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ' => not evaluated yet', 0);
+                break;
+        }
+    }
+
+    private function AddWebhook()
+    {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return;
+        }
+
+        $register_webhook = $this->ReadPropertyBoolean('register_webhook');
+        if ($register_webhook == false) {
+            $this->SendDebug(__FUNCTION__, 'don\'t register webhook', 0);
+            return;
+        }
+
+        $access_token = $this->GetApiAccessToken();
+        if ($access_token == false) {
+            return;
+        }
+
+        $this->do_AddWebhook($access_token);
+    }
+
+    private function do_WebhookRequest($access_token, $mode, $postdata, &$jdata)
+    {
+        $header = [
+            'Accept: application/json',
+            'Authorization: Bearer ' . $access_token,
+        ];
+        if ($mode == 'POST') {
+            $header[] = 'Content-Type: application/json';
+        }
+
+        $url = 'https://' . self::$api_server . '/webhooks/v1';
+
+        $jdata = false;
+        $data = '';
+        $err = '';
+        $statuscode = $this->do_HttpRequest($url, $header, $postdata, $mode, $data, $err);
+        if ($statuscode == 0) {
+            $jdata = @json_decode((string) $data, true);
+            $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ', jdata=' . print_r($jdata, true), 0);
+            $status = is_array($jdata) ? ($jdata['status'] ?? '') : '';
+            if ($status != 'ok') {
+                $err = 'got status "' . $status . '"';
+                $statuscode = self::$IS_INVALIDDATA;
+            }
+        }
+        if ($statuscode) {
+            $this->LogMessage('url=' . $url . ', mode=' . $mode . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
+            $this->SendDebug(__FUNCTION__, 'mode=' . $mode . ', ' . $err, 0);
+            $this->MaintainStatus($statuscode);
+            return false;
+        }
+
+        $this->MaintainStatus(IS_ACTIVE);
+        return true;
+    }
+
+    private function do_AddWebhook($access_token)
+    {
+        $register_webhook = $this->ReadPropertyBoolean('register_webhook');
+        if ($register_webhook == false) {
+            $this->SetBuffer('WebhookRegistered', '');
+            return;
+        }
+
+        $webhook_url = $this->GetWebhookUrl();
+        if ($webhook_url == '') {
+            $this->SendDebug(__FUNCTION__, 'webhook-url missing', 0);
+            $this->SetBuffer('WebhookRegistered', '');
+            return;
+        }
+        $this->SendDebug(__FUNCTION__, 'webhook_url=' . $webhook_url, 0);
+
+        $this->SetBuffer('WebhookRegistered', '');
+
+        $jdata = false;
+        if ($this->do_WebhookRequest($access_token, 'GET', '', $jdata) == false) {
+            return;
+        }
+
+        $add = true;
+        $del = false;
+        foreach ((array) ($jdata['body'] ?? []) as $e) {
+            if (is_array($e) && ($e['url'] ?? '') == $webhook_url) {
+                $add = false;
+            } else {
+                $del = true;
+            }
+        }
+        $this->SendDebug(__FUNCTION__, 'add=' . $this->bool2str($add) . ', del=' . $this->bool2str($del), 0);
+
+        if ($del) {
+            if ($this->do_WebhookRequest($access_token, 'DELETE', '', $jdata) == false) {
+                return;
+            }
+            // DELETE entfernt alle Webhooks (der App), also auch die eigene URL => neu anlegen
+            $add = true;
+        }
+
+        if ($add) {
+            $postdata = json_encode(['url' => $webhook_url]);
+            if ($this->do_WebhookRequest($access_token, 'POST', $postdata, $jdata) == false) {
+                return;
+            }
+            $this->LogMessage('webhook registered: ' . $webhook_url, KL_NOTIFY);
+        }
+
+        $this->SetBuffer('WebhookRegistered', $webhook_url);
+    }
+
+    private function DropWebhook()
+    {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return;
+        }
+
+        $access_token = $this->GetApiAccessToken();
+        if ($access_token == false) {
+            return;
+        }
+
+        $jdata = false;
+        if ($this->do_WebhookRequest($access_token, 'DELETE', '', $jdata)) {
+            $this->SetBuffer('WebhookRegistered', '');
+        }
+    }
+
+    private function ListWebhooks()
+    {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            $this->PopupMessage($this->GetStatusText());
+            return;
+        }
+
+        $access_token = $this->GetApiAccessToken();
+        if ($access_token == false) {
+            $this->PopupMessage($this->Translate('no access token'));
+            return;
+        }
+
+        $jdata = false;
+        if ($this->do_WebhookRequest($access_token, 'GET', '', $jdata) == false) {
+            $this->PopupMessage($this->Translate('query failed'));
+            return;
+        }
+
+        $urls = [];
+        foreach ((array) ($jdata['body'] ?? []) as $e) {
+            $urls[] = is_array($e) ? ($e['url'] ?? json_encode($e)) : (string) $e;
+        }
+        $msg = $this->Translate('registered webhooks') . ': ' . (count($urls) ? implode(', ', $urls) : '-');
+
+        $s = $this->GetBuffer('LastWebhookData');
+        $j = @json_decode((string) $s, true);
+        if ($j != false) {
+            $msg .= PHP_EOL . PHP_EOL . $this->Translate('last received data') . ' (' . date('d.m.Y H:i:s', (int) ($j['tstamp'] ?? 0)) . '):' . PHP_EOL . json_encode($j['data'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+        $this->PopupMessage($msg);
+    }
+
     private function do_HttpRequest($url, $header, $postdata, $mode, &$data, &$err)
     {
         $this->SendDebug(__FUNCTION__, 'http-' . $mode . ': url=' . $url, 0);
         $time_start = microtime(true);
 
         if ($header != '') {
-            $this->SendDebug(__FUNCTION__, '    header=' . print_r($header, true), 0);
+            $this->SendDebug(__FUNCTION__, '    header=' . $this->MaskDebug($header), 0);
         }
         if ($postdata != '') {
-            $this->SendDebug(__FUNCTION__, '    postdata=' . print_r($postdata, true), 0);
+            $this->SendDebug(__FUNCTION__, '    postdata=' . $this->MaskDebug($postdata), 0);
         }
 
         $ch = curl_init();
@@ -1128,7 +1495,7 @@ class NetatmoAircareIO extends IPSModule
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);
-        $this->SendDebug(__FUNCTION__, '    cdata=' . $cdata, 0);
+        $this->SendDebug(__FUNCTION__, '    cdata=' . $this->MaskDebug($cdata), 0);
 
         $statuscode = 0;
         $err = '';
@@ -1160,8 +1527,8 @@ class NetatmoAircareIO extends IPSModule
             $statuscode = self::$IS_NODATA;
             $err = 'no data';
         } else {
-            $jdata = json_decode($cdata, true);
-            if ($jdata == '') {
+            $jdata = @json_decode((string) $cdata, true);
+            if ($jdata == false) {
                 $statuscode = self::$IS_INVALIDDATA;
                 $err = 'malformed response';
             } else {
@@ -1170,7 +1537,7 @@ class NetatmoAircareIO extends IPSModule
         }
 
         $this->SendDebug(__FUNCTION__, '    statuscode=' . $statuscode . ', err=' . $err, 0);
-        $this->SendDebug(__FUNCTION__, '    data=' . $data, 0);
+        $this->SendDebug(__FUNCTION__, '    data=' . $this->MaskDebug($data), 0);
 
         $collectApiCallStats = $this->ReadPropertyBoolean('collectApiCallStats');
         if ($collectApiCallStats) {

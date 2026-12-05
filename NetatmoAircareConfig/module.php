@@ -89,7 +89,7 @@ class NetatmoAircareConfig extends IPSModule
 
         $SendData = ['DataID' => '{076043C4-997E-6AB3-9978-DA212D50A9F5}', 'Function' => 'LastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
-        $jdata = json_decode($data, true);
+        $jdata = @json_decode((string) $data, true);
 
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
@@ -98,12 +98,12 @@ class NetatmoAircareConfig extends IPSModule
                 $devices = $jdata['body']['devices'];
                 foreach ($devices as $device) {
                     $this->SendDebug(__FUNCTION__, 'device=' . print_r($device, true), 0);
-                    if (!isset($device['_id'])) {
+                    if (isset($device['_id']) == false) {
                         continue;
                     }
                     $product_id = $device['_id'];
-                    $product_name = $device['station_name'];
-                    $product_type = $device['type'];
+                    $product_name = $device['station_name'] ?? $product_id;
+                    $product_type = $device['type'] ?? '';
                     switch ($product_type) {
                         case 'NHC':
                             $guid = '{F3940032-CC4B-9E69-383A-6FFAD13C5438}';
@@ -114,7 +114,7 @@ class NetatmoAircareConfig extends IPSModule
                             break;
                     }
                     if ($guid == '') {
-                        $this->SendDebug(__FUNCTION__, 'ignore camera ' . $camera['id'] . ': unsupported type ' . $camera['type']);
+                        $this->SendDebug(__FUNCTION__, 'ignore device ' . $product_id . ': unsupported type ' . $product_type, 0);
                         continue;
                     }
 

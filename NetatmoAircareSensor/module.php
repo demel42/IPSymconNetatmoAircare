@@ -291,20 +291,20 @@ class NetatmoAircareSensor extends IPSModule
         $product_id = $this->ReadPropertyString('product_id');
 
         if ($data != '') {
-            $jdata = json_decode($data, true);
+            $jdata = @json_decode((string) $data, true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
             $buf = $this->GetArrayElem($jdata, 'Buffer', '');
             $this->SendDebug(__FUNCTION__, 'buf=' . print_r($buf, true), 0);
-            $jbuf = json_decode($buf, true);
+            $jbuf = @json_decode((string) $buf, true);
             $this->SendDebug(__FUNCTION__, 'jbuf=' . print_r($jbuf, true), 0);
 
             $body = $this->GetArrayElem($jbuf, 'body', '');
-            $devices = $this->GetArrayElem($jbuf, 'body.devices', '');
+            $devices = (array) $this->GetArrayElem($jbuf, 'body.devices', []);
             $this->SendDebug(__FUNCTION__, 'devices=' . print_r($devices, true), 0);
-            if ($devices != '') {
+            if ($devices != []) {
                 foreach ($devices as $device) {
-                    if ($product_id != $device['_id']) {
+                    if ($product_id != ($device['_id'] ?? '')) {
                         continue;
                     }
                     $this->SendDebug(__FUNCTION__, 'decode device=' . print_r($device, true), 0);
@@ -320,7 +320,7 @@ class NetatmoAircareSensor extends IPSModule
                     $with_minmax = $this->ReadPropertyBoolean('with_minmax');
 
                     $station_status = true;
-                    $last_contact = $device['last_status_store'];
+                    $last_contact = $device['last_status_store'] ?? 0;
                     if (is_int($last_contact)) {
                         $sec = $now - $last_contact;
                         $min = floor($sec / 60);
@@ -337,7 +337,7 @@ class NetatmoAircareSensor extends IPSModule
                         $this->SetValue('LastContact', $last_contact);
                     }
 
-                    if ($with_wifi_strength) {
+                    if ($with_wifi_strength && isset($device['wifi_status'])) {
                         $wifi_status = $this->map_wifi_strength($device['wifi_status']);
                         $this->SetValue('WifiStrength', $wifi_status);
                     }

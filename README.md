@@ -1,6 +1,6 @@
 # IPSymconNetatmoAircare
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -23,7 +23,7 @@ Anschluss der Geräte, die von Netatmo unter dem Beriff _Aircare_ zusammengefass
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.0
+ - IP-Symcon ab Version 6.2
  - ein Netatmo Aircare-Modul
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
  - IP-Symcon Connect<br>
@@ -105,7 +105,7 @@ Die Instanzen können dann in gewohnter Weise im Objektbaum frei positioniert we
 
 ### NetatmoAircareIO
 
-`NetatmoAircare_UpdateData(int $InstanzID)`
+`IPS_RequestAction(int $InstanzID, 'UpdateData', '')`<br>
 ruft die Daten der Netatmo-Aircare-Produkte ab. Wird automatisch zyklisch durch die Instanz durchgeführt im Abstand wie in der Konfiguration angegeben.
 
 ## 5. Konfiguration
@@ -121,13 +121,21 @@ ruft die Daten der Netatmo-Aircare-Produkte ab. Wird automatisch zyklisch durch 
 | Netatmo-Zugangsdaten      | string   |              | Benutzername und Passwort von https://my.netatmo.com sowie Client-ID und -Secret von https://dev.netatmo.com |
 |                           |          |              | |
 | Aktualisiere Daten ...    | integer  | 5            | Aktualisierungsintervall, Angabe in Minuten |
+|                           |          |              | |
+| Webhook registrieren      | boolean  | false        | Webhook bei Netatmo registrieren (nur mit Entwickler-Schlüssel), siehe unten |
+| Basis-URL                 | string   |              | Basis-URL des Webhooks; leer = Connect-URL. Der Webhook ist `<Basis-URL>/hook/NetatmoAircareIO/event` |
+
+**Webhook (noch unvollständig)**: Netatmo kann Ereignisse per Webhook senden. Die Meldungen werden geprüft (Signatur mit dem Client-Secret) und im Debug der I/O-Instanz ausgegeben, aber noch **nicht ausgewertet**, da der Aufbau der Meldungen für Aircare-Geräte noch unbekannt ist. Wer ein Gerät hat und Meldungen empfängt: bitte den Debug (bzw. _Registrierte Webhooks anzeigen_ mit den zuletzt empfangenen Daten) an den Autor schicken.
+Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dieses Modul eine eigene App verwendet werden (nicht dieselbe wie z. B. für NetatmoWeather oder NetatmoSecurity).
 
 #### Schaltflächen
 
 | Bezeichnung                  | Beschreibung |
 | :--------------------------- | :----------- |
-| bei Netatmo anmelden         | durch Anmeldung bei Netatmo via IP-Symcon Connect |
+| bei Netatmo anmelden         | Anmeldung bei Netatmo; der Login-Link ist eine Stunde gültig und nur einmal verwendbar (danach die Instanz-Konfiguration neu laden) |
 | Aktualisiere Daten           | führt eine sofortige Aktualisierung durch |
+| Experten-Bereich             | Webhook registrieren/löschen, registrierte Webhooks und zuletzt empfangene Daten anzeigen, Token löschen, Refresh-Token manuell setzen, API-Statistik |
+| Information                  | u. a. _Geheimnisse im Debug anzeigen_: Client-Secret, Token und Codes erscheinen im Debug normalerweise maskiert (`***`); hiermit für eine wählbare Dauer im Klartext |
 
 ### NetatmoAircareConfig
 
@@ -186,114 +194,4 @@ GUIDs
 
 ## 7. Versions-Historie
 
-- 1.18 @ 10.05.2026 11:48
-  - Fix: Änderung von deprecated php code
-  - Verbesserung: Verbindungstyp "über IP-Symcon" wird als "derzeit nicht funktionsfähig" ausgewiesen
-  - Verbesserung: beim Löschen einer Instanz werden die zugehörigen WebHook- und WebOAuth-Einträge ebenfalls gelöscht
-  - update submodule CommonStubs
-
-- 1.17.1 @ 20.04.2026 17:25
-  - Fix: map_wifi_strength(): undefinierte Abstufung "WIFI_MEDIUM"
-
-- 1.17 @ 27.03.2026 14:41
-  - Fix: Anpassung für IPS 9
-  - interne Änderung
-  - update submodule CommonStubs
-
-- 1.16.1 @ 02.09.2025 17:21
-  - Korrektur: Änderung zu 1.16
-
-- 1.16 @ 22.08.2025 10:30
-  - Korrektur: API-Aufrufe an aktuelle Dokumentation angepasst
-
-- 1.15 @ 17.07.2025 11:11
-  - Änderung: API-Server wurden geändert (api.netatmo.net -> api.netatmo.com)
-
-- 1.14 @ 03.01.2025 14:17
-  - update submodule CommonStubs
-
-- 1.13 @ 23.10.2024 17:06
-  - Änderung: nach Wegfall des Passwort-basierten Logins (siehe v1.7) ist nun ein Login per OAuth-Login möglich; die manuelle Eingabe des "RefreshToken" entfällt bei aktiven Symcon-Connect.
-  - update submodule CommonStubs
-
-- 1.12 @ 01.08.2024 14:38
-  - Änderung: nach Wegfall des Passwort-basierten Logins (siehe v1.7) nun die Konfiguration von Benutzerkennung und Passwort bereinigt
-  - update submodule CommonStubs
-
-- 1.11 @ 07.02.2024 18:02
-  - Fix: Absicherung von Zugriffen auf andere Instanzen in Konfiguratoren
-  - Verbesserung: Angleichung interner Bibliotheken anlässlich IPS 7
-  - update submodule CommonStubs
-
-- 1.10 @10.12.2023 10:47
-  - Neu: ab IPS-Version 7 ist im Konfigurator die Angabe einer Import-Kategorie integriert, daher entfällt die bisher vorhandene separate Einstellmöglichkeit
-
-- 1.9 @ 08.11.2023 08:56
-  - Fix: Panel "Experten-Bereich" kann wieder geöffnet werden (Fix zu 1.7)
-
-- 1.8 @ 03.11.2023 11:06
-  - Neu: Ermittlung von Speicherbedarf und Laufzeit (aktuell und für 31 Tage) und Anzeige im Panel "Information"
-  - update submodule CommonStubs
-
-- 1.7 @ 16.07.2023 11:32
-  - Hotfix: Umgehung des Problems, das ein Login mit Entwicklerschlüssel nicht mehr möglich ist
-
-- 1.6 @ 04.07.2023 14:44
-  - Fix: Schreibfehler korrigiert
-  - Vorbereitung auf IPS 7 / PHP 8.2
-  - update submodule CommonStubs
-    - Absicherung bei Zugriff auf Objekte und Inhalte
-
-- 1.5.3 @ 12.10.2022 14:44
-  - Konfigurator betrachtet nun nur noch Geräte, die entweder noch nicht angelegt wurden oder mit dem gleichen I/O verbunden sind
-  - update submodule CommonStubs
-
-- 1.5.2 @ 07.10.2022 13:59
-  - update submodule CommonStubs
-    Fix: Update-Prüfung wieder funktionsfähig
-
-- 1.5.1 @ 16.08.2022 10:10
-  - update submodule CommonStubs
-    Fix: in den Konfiguratoren war es nicht möglich, eine Instanz direkt unter dem Wurzelverzeichnis "IP-Symcon" zu erzeugen
-
-- 1.5 @ 08.07.2022 15:32
-  - einige Funktionen (GetFormElements, GetFormActions) waren fehlerhafterweise "protected" und nicht "private"
-  - interne Funktionen sind nun private und ggfs nur noch via IPS_RequestAction() erreichbar
-  - Fix: Angabe der Kompatibilität auf 6.2 korrigiert
-  - Verbesserung: IPS-Status wird nur noch gesetzt, wenn er sich ändert
-  - update submodule CommonStubs
-    Fix: Ausgabe des nächsten Timer-Zeitpunkts
-    Fix: keine korrekte Registrierung für OAuth
-
-- 1.4.2 @ 17.05.2022 15:38
-  - update submodule CommonStubs
-    Fix: Absicherung gegen fehlende Objekte
-
-- 1.4.1 @ 10.05.2022 15:06
-  - update submodule CommonStubs
-  - SetLocation() -> GetConfiguratorLocation()
-  - weitere Absicherung ungültiger ID's
-
-- 1.4 @ 03.05.2022 15:13
-  - Anpassungen an IPS 6.2 (Prüfung auf ungültige ID's)
-  - IPS-Version ist nun minimal 6.0
-  - Anzeige der Referenzen der Instanz incl. Statusvariablen und Instanz-Timer
-  - Implememtierung einer Update-Logik
-  - diverse interne Änderungen
-
-- 1.3 @ 14.07.2021 18:13
-  - PHP_CS_FIXER_IGNORE_ENV=1 in github/workflows/style.yml eingefügt
-  - Schalter "Instanz ist deaktiviert" umbenannt in "Instanz deaktivieren"
-
-- 1.2 @ 12.09.2020 12:18
-  - LICENSE.md hinzugefügt
-  - Nutzung von HasActiveParent(): Anzeige im Konfigurationsformular sowie entsprechende Absicherung von SendDataToParent()
-  - lokale Funktionen aus common.php in locale.php verlagert
-  - Traits des Moduls haben nun Postfix "Lib"
-  - define's durch statische Klassen-Variablen ersetzt
-
-- 1.1 @ 06.07.2020 15:12
-  - Einrichtung php-cs-fixer und github-workflows
-
-- 1.0 @ 30.06.2020 18:37
-  - Initiale Version
+Siehe [CHANGELOG.md](CHANGELOG.md).

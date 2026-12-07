@@ -18,11 +18,18 @@ class NetatmoAircareIO extends IPSModule
         'read_homecoach', // Luftqualität-Sensor
     ];
 
+    // Token-Abfrage: HTTP-Timeout ist fest 30s
+    private static $semaphoreTM = (30 + 1) * 1000;
+
+    private $SemaphoreID;
+
     public function __construct(string $InstanceID)
     {
         parent::__construct($InstanceID);
 
         $this->CommonConstruct(__DIR__);
+
+        $this->SemaphoreID = __CLASS__ . '_' . $InstanceID;
     }
 
     public function __destruct()
@@ -154,9 +161,7 @@ class NetatmoAircareIO extends IPSModule
             }
             $module_disable = $this->ReadPropertyBoolean('module_disable');
             if ($module_disable == false && $this->CheckStatus() != self::$STATUS_INVALID) {
-                if ($oauth_type == self::$CONNECTION_DEVELOPER) {
-                    IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ', "AddWebhook", "");');
-                }
+                // registriert auch den Webhook (neuer Access-Token)
                 $this->MaintainTimer('UpdateData', 1000);
             }
         }
@@ -1001,7 +1006,29 @@ class NetatmoAircareIO extends IPSModule
         return true;
     }
 
-    private function GetApiAccessToken()
+    // Timer und Aktionen (z.B. UpdateData und AddWebhook beim Start) laufen in eigenen Threads; ohne Sperre würden sie den
+    // Token parallel erneuern und Netatmo verwirft den zuerst geholten Access-Token (http-code 403)
+    private function GetApiAccessToken($with_webhook = true)
+    {
+        if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
+            $this->SendDebug(__FUNCTION__, 'unable to lock semaphore ' . $this->SemaphoreID, 0);
+            return false;
+        }
+        try {
+            $old_token = $this->GetBuffer('ApiAccessToken');
+            $access_token = $this->do_GetApiAccessToken();
+            $renewed = $access_token != false && $this->GetBuffer('ApiAccessToken') != $old_token;
+        } finally {
+            IPS_SemaphoreLeave($this->SemaphoreID);
+        }
+        // nach einer Erneuerung (u.a. nach dem Neustart) sicherstellen, dass der Webhook registriert ist
+        if ($renewed && $with_webhook && $this->ReadPropertyInteger('OAuth_Type') == self::$CONNECTION_DEVELOPER) {
+            $this->do_AddWebhook($access_token);
+        }
+        return $access_token;
+    }
+
+    private function do_GetApiAccessToken()
     {
         $oauth_type = $this->ReadPropertyInteger('OAuth_Type');
         switch ($oauth_type) {
@@ -1098,7 +1125,6 @@ class NetatmoAircareIO extends IPSModule
                     }
 
                     $this->MaintainStatus(IS_ACTIVE);
-                    $this->do_AddWebhook($access_token);
                 }
                 break;
             default:
@@ -1196,7 +1222,7 @@ class NetatmoAircareIO extends IPSModule
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', '');
 
-        $access_token = $this->GetApiAccessToken();
+        $access_token = $this->GetApiAccessToken(false);
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear access_token=' . $access_token), 0);
         $this->SetBuffer('ApiAccessToken', '');
     }
@@ -1299,7 +1325,7 @@ class NetatmoAircareIO extends IPSModule
             return;
         }
 
-        $access_token = $this->GetApiAccessToken();
+        $access_token = $this->GetApiAccessToken(false);
         if ($access_token == false) {
             return;
         }
@@ -1403,7 +1429,7 @@ class NetatmoAircareIO extends IPSModule
             return;
         }
 
-        $access_token = $this->GetApiAccessToken();
+        $access_token = $this->GetApiAccessToken(false);
         if ($access_token == false) {
             return;
         }
@@ -1422,7 +1448,7 @@ class NetatmoAircareIO extends IPSModule
             return;
         }
 
-        $access_token = $this->GetApiAccessToken();
+        $access_token = $this->GetApiAccessToken(false);
         if ($access_token == false) {
             $this->PopupMessage($this->Translate('no access token'));
             return;

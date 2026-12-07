@@ -1,5 +1,9 @@
 # Versions-Historie
 
+- 1.19.1 @ 07.12.2026 12:46
+  - interne Änderungen
+    - Bezeichner mit falschem Zeichen korrigiert
+
 - 1.19 @ 05.12.2026 18:17
   - Fix: bei IPS-Neustart wird der Aktualisierungs-Timer für deaktivierte Instanzen nicht mehr gestartet
   - Fix: Mindestversion im README auf 6.2 korrigiert (wie in library.json)

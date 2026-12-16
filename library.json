@@ -4,9 +4,9 @@
 	"name": "NetatmoAircare",
 	"url": "https://github.com/demel42/IPSymconNetatmoAircare",
 	"compatibility": {
-		"version": "6.2"
+		"version": "8.0"
 	},
-	"version": "1.19.2",
-	"build": 56,
-	"date": 1796645681
+	"version": "1.20",
+	"build": 57,
+	"date": 1797428622
 }

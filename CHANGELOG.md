@@ -1,5 +1,16 @@
 # Versions-Historie
 
+- 1.20 @ 16.12.2026 14:43
+  - Neu: optional Darstellungen statt Variablenprofilen (ab Symcon 9.0; Voreinstellung bei neuen Instanzen); bei Darstellungen werden keine Variablenprofile mehr angelegt, nicht mehr benutzte lassen sich im Experten-Bereich löschen
+  - Änderung: Konfigurationsformular: Panel „Protokollierung und Debug“ (API-Aufrufe sammeln, Geheimnisse im Debug anzeigen), Modul-Informationen und Ressourcenverbrauch im Experten-Bereich, Version in der Kopfzeile
+  - Änderung: Variablenprofile werden nur noch von der Sensor-Instanz und erst beim Übernehmen der Konfiguration angelegt
+  - Änderung: Mindestversion Symcon 8.0
+  - update submodule CommonStubs
+    - Darstellungen statt Variablenprofilen
+    - Formular: Panel „Protokollierung und Debug“, Modul-Informationen als Dialog und auch im Debug
+    - Darstellungen: negative Werte in roter Schrift, Wertanzeige mit Abstufung der Einheit
+    - ApiCallCollect(): wechselnde Zahlen im Fehlertext von curl vereinheitlicht
+
 - 1.19.2 @ 07.12.2026 13:14
   - Fix: nach einem Neustart konnte die Anmeldung bei Netatmo parallel erneuert werden (Datenabruf und Webhook-Registrierung gleichzeitig); dadurch wurde der zuerst geholte Access-Token ungültig und Abruf bzw. Webhook-Registrierung schlugen mit „http-code 403 (forbidden)“ fehl
   - interne Änderungen

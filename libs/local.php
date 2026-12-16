@@ -71,51 +71,197 @@ trait NetatmoAircareLocalLib
     public static $INDEX_POOR = 3;
     public static $INDEX_UNHEALTY = 4;
 
+    private function ModuleVarProfile(string $ident)
+    {
+        switch ($ident) {
+            case 'NetatmoAircare.Index':
+                $associations = [
+                    ['Wert' => self::$INDEX_HEALTY, 'Name' => $this->Translate('Healthy'), 'Farbe' => 0x88A4C9],
+                    ['Wert' => self::$INDEX_FINE, 'Name' => $this->Translate('Fine'), 'Farbe' => 0x68C29F],
+                    ['Wert' => self::$INDEX_FAIR, 'Name' => $this->Translate('Fair'), 'Farbe' => 0xF5E552],
+                    ['Wert' => self::$INDEX_POOR, 'Name' => $this->Translate('Poor'), 'Farbe' => 0xF6C57C],
+                    ['Wert' => self::$INDEX_UNHEALTY, 'Name' => $this->Translate('Unhealthy'), 'Farbe' => 0xED7071],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoAircare.Noise':
+                $associations = [
+                    ['Wert' =>  0, 'Name' => '%d', 'Farbe' => 0x88A4C9],
+                    ['Wert' => 56, 'Name' => '%d', 'Farbe' => 0x68C29F],
+                    ['Wert' => 65, 'Name' => '%d', 'Farbe' => 0xF5E552],
+                    ['Wert' => 70, 'Name' => '%d', 'Farbe' => 0xF6C57C],
+                    ['Wert' => 80, 'Name' => '%d', 'Farbe' => 0xED7071],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => ' dB',
+                    'min'          => 0,
+                    'max'          => 130,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => 'Speaker',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoAircare.CO2':
+                $associations = [
+                    ['Wert' =>    0, 'Name' => '%d', 'Farbe' => 0x88A4C9],
+                    ['Wert' => 900, 'Name' => '%d', 'Farbe' => 0x68C29F],
+                    ['Wert' => 1150, 'Name' => '%d', 'Farbe' => 0xF5E552],
+                    ['Wert' => 1400, 'Name' => '%d', 'Farbe' => 0xF6C57C],
+                    ['Wert' => 1600, 'Name' => '%d', 'Farbe' => 0xED7071],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => ' ppm',
+                    'min'          => 250,
+                    'max'          => 2000,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => 'Gauge',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoAircare.WifiStrength':
+                $associations = [
+                    ['Wert' => self::$WIFI_LOW, 'Name' => $this->Translate('low'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$WIFI_AVERAGE, 'Name' => $this->Translate('average'), 'Farbe' => 0xFFFF00],
+                    ['Wert' => self::$WIFI_HIGH, 'Name' => $this->Translate('high'), 'Farbe' => 0x32CD32],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => 'Intensity',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoAircare.Temperatur':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' °C',
+                    'min'          => -10,
+                    'max'          => 30,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => 'Temperature',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoAircare.Pressure':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' mbar',
+                    'min'          => 500,
+                    'max'          => 1200,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Gauge',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoAircare.Humidity':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' %',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Drops',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoAircare.absHumidity':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' g/m³',
+                    'min'          => 10,
+                    'max'          => 100,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Drops',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoAircare.Dewpoint':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' °C',
+                    'min'          => 0,
+                    'max'          => 30,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Drops',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoAircare.Heatindex':
+                $def = [
+                    'varType'      => VARIABLETYPE_FLOAT,
+                    'suffix'       => ' °C',
+                    'min'          => 0,
+                    'max'          => 100,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => 'Temperature',
+                    'associations' => [],
+                ];
+                break;
+            default:
+                $def = false;
+                break;
+        }
+        return $def;
+    }
+
+    private function ModuleVarProfileNames()
+    {
+        return [
+            'NetatmoAircare.Index',
+            'NetatmoAircare.Noise',
+            'NetatmoAircare.CO2',
+            'NetatmoAircare.WifiStrength',
+            'NetatmoAircare.Temperatur',
+            'NetatmoAircare.Pressure',
+            'NetatmoAircare.Humidity',
+            'NetatmoAircare.absHumidity',
+            'NetatmoAircare.Dewpoint',
+            'NetatmoAircare.Heatindex',
+        ];
+    }
+
     private function InstallVarProfiles(bool $reInstall = false)
     {
         if ($reInstall) {
             $this->SendDebug(__FUNCTION__, 'reInstall=' . $this->bool2str($reInstall), 0);
         }
 
-        $associations = [
-            ['Wert' => self::$INDEX_HEALTY, 'Name' => $this->Translate('Healthy'), 'Farbe' => 0x88A4C9],
-            ['Wert' => self::$INDEX_FINE, 'Name' => $this->Translate('Fine'), 'Farbe' => 0x68C29F],
-            ['Wert' => self::$INDEX_FAIR, 'Name' => $this->Translate('Fair'), 'Farbe' => 0xF5E552],
-            ['Wert' => self::$INDEX_POOR, 'Name' => $this->Translate('Poor'), 'Farbe' => 0xF6C57C],
-            ['Wert' => self::$INDEX_UNHEALTY, 'Name' => $this->Translate('Unhealthy'), 'Farbe' => 0xED7071]
-        ];
-        $this->CreateVarProfile('NetatmoAircare.Index', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
+        $idents = $this->ModuleVarProfileNames();
+        foreach ($idents as $ident) {
+            $def = $this->ModuleVarProfile($ident);
+            $this->CreateVarProfile($ident, $def['varType'], $def['suffix'], $def['min'], $def['max'], $def['stepSize'], $def['digits'], $def['icon'], $def['associations'], $reInstall);
+        }
+    }
 
-        $associations = [
-            ['Wert' =>  0, 'Name' => '%d', 'Farbe' => 0x88A4C9],
-            ['Wert' => 56, 'Name' => '%d', 'Farbe' => 0x68C29F],
-            ['Wert' => 65, 'Name' => '%d', 'Farbe' => 0xF5E552],
-            ['Wert' => 70, 'Name' => '%d', 'Farbe' => 0xF6C57C],
-            ['Wert' => 80, 'Name' => '%d', 'Farbe' => 0xED7071],
-        ];
-        $this->CreateVarProfile('NetatmoAircare.Noise', VARIABLETYPE_INTEGER, ' dB', 0, 130, 0, 1, 'Speaker', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' =>    0, 'Name' => '%d', 'Farbe' => 0x88A4C9],
-            ['Wert' => 900, 'Name' => '%d', 'Farbe' => 0x68C29F],
-            ['Wert' => 1150, 'Name' => '%d', 'Farbe' => 0xF5E552],
-            ['Wert' => 1400, 'Name' => '%d', 'Farbe' => 0xF6C57C],
-            ['Wert' => 1600, 'Name' => '%d', 'Farbe' => 0xED7071],
-        ];
-        $this->CreateVarProfile('NetatmoAircare.CO2', VARIABLETYPE_INTEGER, ' ppm', 250, 2000, 0, 1, 'Gauge', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$WIFI_LOW, 'Name' => $this->Translate('low'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$WIFI_AVERAGE, 'Name' => $this->Translate('average'), 'Farbe' => 0xFFFF00],
-            ['Wert' => self::$WIFI_HIGH, 'Name' => $this->Translate('high'), 'Farbe' => 0x32CD32],
-        ];
-        $this->CreateVarProfile('NetatmoAircare.WifiStrength', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, 'Intensity', $associations, $reInstall);
-
-        $this->CreateVarProfile('NetatmoAircare.Temperatur', VARIABLETYPE_FLOAT, ' °C', -10, 30, 0, 1, 'Temperature', [], $reInstall);
-        $this->CreateVarProfile('NetatmoAircare.Pressure', VARIABLETYPE_FLOAT, ' mbar', 500, 1200, 0, 0, 'Gauge', [], $reInstall);
-        $this->CreateVarProfile('NetatmoAircare.Humidity', VARIABLETYPE_FLOAT, ' %', 0, 0, 0, 0, 'Drops', [], $reInstall);
-        $this->CreateVarProfile('NetatmoAircare.absHumidity', VARIABLETYPE_FLOAT, ' g/m³', 10, 100, 0, 0, 'Drops', [], $reInstall);
-        $this->CreateVarProfile('NetatmoAircare.Dewpoint', VARIABLETYPE_FLOAT, ' °C', 0, 30, 0, 0, 'Drops', [], $reInstall);
-        $this->CreateVarProfile('NetatmoAircare.Heatindex', VARIABLETYPE_FLOAT, ' °C', 0, 100, 0, 0, 'Temperature', [], $reInstall);
+    private function ModuleMaintainVariable(string $ident, string $profile, bool $withAction)
+    {
+        $def = $this->ModuleVarProfile($profile);
+        if ($def == false) {
+            return null;
+        }
+        return $this->VarProfile2Presentation($def, $withAction);
     }
 }

@@ -41,10 +41,10 @@ class NetatmoAircareSensor extends IPSModule
         $this->RegisterPropertyBoolean('with_minmax', false);
         $this->RegisterPropertyInteger('minutes2fail', 30);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
-
-        $this->InstallVarProfiles(false);
 
         $this->ConnectParent('{070C93FD-9D19-D670-2C73-20104B87F034}');
     }
@@ -89,6 +89,11 @@ class NetatmoAircareSensor extends IPSModule
             return;
         }
 
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
+
         $with_last_contact = $this->ReadPropertyBoolean('with_last_contact');
         $with_last_measure = $this->ReadPropertyBoolean('with_last_measure');
         $with_wifi_strength = $this->ReadPropertyBoolean('with_wifi_strength');
@@ -100,25 +105,25 @@ class NetatmoAircareSensor extends IPSModule
 
         $vpos = 1;
 
-        $this->MaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
-        $this->MaintainVariable('LastContact', $this->Translate('last transmission'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact);
-        $this->MaintainVariable('LastMeasure', $this->Translate('last measurement'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_measure);
-        $this->MaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoAircare.WifiStrength', $vpos++, $with_wifi_strength);
+        $this->CommonMaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true, false);
+        $this->CommonMaintainVariable('LastContact', $this->Translate('last transmission'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact, false);
+        $this->CommonMaintainVariable('LastMeasure', $this->Translate('last measurement'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_measure, false);
+        $this->CommonMaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoAircare.WifiStrength', $vpos++, $with_wifi_strength, false);
 
-        $this->MaintainVariable('Temperature', $this->Translate('Temperature'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, true);
-        $this->MaintainVariable('TemperatureMax', $this->Translate('Today\'s temperature-maximum'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, $with_minmax);
-        $this->MaintainVariable('TemperatureMaxTimestamp', $this->Translate('Time of today\'s temperature-maximum'), VARIABLETYPE_INTEGER, '~UnixTimestampTime', $vpos++, $with_minmax);
-        $this->MaintainVariable('TemperatureMin', $this->Translate('Today\'s temperature-minimum'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, $with_minmax);
-        $this->MaintainVariable('TemperatureMinTimestamp', $this->Translate('Time of today\'s temperature-minimum'), VARIABLETYPE_INTEGER, '~UnixTimestampTime', $vpos++, $with_minmax);
-        $this->MaintainVariable('Humidity', $this->Translate('Humidity'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Humidity', $vpos++, true);
-        $this->MaintainVariable('AbsoluteHumidity', $this->Translate('absolute humidity'), VARIABLETYPE_FLOAT, 'NetatmoAircare.absHumidity', $vpos++, $with_absolute_humidity);
-        $this->MaintainVariable('Dewpoint', $this->Translate('Dewpoint'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Dewpoint', $vpos++, $with_dewpoint);
-        $this->MaintainVariable('Heatindex', $this->Translate('Heatindex'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Heatindex', $vpos++, $with_heatindex);
-        $this->MaintainVariable('CO2', $this->Translate('CO2'), VARIABLETYPE_INTEGER, 'NetatmoAircare.CO2', $vpos++, true);
-        $this->MaintainVariable('Noise', $this->Translate('Noise'), VARIABLETYPE_INTEGER, 'NetatmoAircare.Noise', $vpos++, true);
-        $this->MaintainVariable('Pressure', $this->Translate('Air pressure'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Pressure', $vpos++, true);
-        $this->MaintainVariable('AbsolutePressure', $this->Translate('absolute pressure'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Pressure', $vpos++, $with_absolute_pressure);
-        $this->MaintainVariable('Index', $this->Translate('Air Quality Health Index'), VARIABLETYPE_INTEGER, 'NetatmoAircare.Index', $vpos++, true);
+        $this->CommonMaintainVariable('Temperature', $this->Translate('Temperature'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, true, false);
+        $this->CommonMaintainVariable('TemperatureMax', $this->Translate('Today\'s temperature-maximum'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, $with_minmax, false);
+        $this->CommonMaintainVariable('TemperatureMaxTimestamp', $this->Translate('Time of today\'s temperature-maximum'), VARIABLETYPE_INTEGER, '~UnixTimestampTime', $vpos++, $with_minmax, false);
+        $this->CommonMaintainVariable('TemperatureMin', $this->Translate('Today\'s temperature-minimum'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Temperatur', $vpos++, $with_minmax, false);
+        $this->CommonMaintainVariable('TemperatureMinTimestamp', $this->Translate('Time of today\'s temperature-minimum'), VARIABLETYPE_INTEGER, '~UnixTimestampTime', $vpos++, $with_minmax, false);
+        $this->CommonMaintainVariable('Humidity', $this->Translate('Humidity'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Humidity', $vpos++, true, false);
+        $this->CommonMaintainVariable('AbsoluteHumidity', $this->Translate('absolute humidity'), VARIABLETYPE_FLOAT, 'NetatmoAircare.absHumidity', $vpos++, $with_absolute_humidity, false);
+        $this->CommonMaintainVariable('Dewpoint', $this->Translate('Dewpoint'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Dewpoint', $vpos++, $with_dewpoint, false);
+        $this->CommonMaintainVariable('Heatindex', $this->Translate('Heatindex'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Heatindex', $vpos++, $with_heatindex, false);
+        $this->CommonMaintainVariable('CO2', $this->Translate('CO2'), VARIABLETYPE_INTEGER, 'NetatmoAircare.CO2', $vpos++, true, false);
+        $this->CommonMaintainVariable('Noise', $this->Translate('Noise'), VARIABLETYPE_INTEGER, 'NetatmoAircare.Noise', $vpos++, true, false);
+        $this->CommonMaintainVariable('Pressure', $this->Translate('Air pressure'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Pressure', $vpos++, true, false);
+        $this->CommonMaintainVariable('AbsolutePressure', $this->Translate('absolute pressure'), VARIABLETYPE_FLOAT, 'NetatmoAircare.Pressure', $vpos++, $with_absolute_pressure, false);
+        $this->CommonMaintainVariable('Index', $this->Translate('Air Quality Health Index'), VARIABLETYPE_INTEGER, 'NetatmoAircare.Index', $vpos++, true, false);
 
         $product_id = $this->ReadPropertyString('product_id');
         $product_type = $this->ReadPropertyString('product_type');
@@ -231,6 +236,8 @@ class NetatmoAircareSensor extends IPSModule
             'caption' => 'optional weather data'
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
         $formElements[] = [
             'type'    => 'ExpansionPanel',
             'items'   => [
@@ -258,7 +265,7 @@ class NetatmoAircareSensor extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -270,10 +277,10 @@ class NetatmoAircareSensor extends IPSModule
             'expanded'  => false,
             'items'     => [
                 $this->GetInstallVarProfilesFormItem(),
+                $this->GetInformationFormItem(),
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;

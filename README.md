@@ -1,6 +1,6 @@
 # IPSymconNetatmoAircare
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -23,7 +23,7 @@ Anschluss der Geräte, die von Netatmo unter dem Beriff _Aircare_ zusammengefass
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.2
+ - IP-Symcon ab Version 8.0
  - ein Netatmo Aircare-Modul
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
  - IP-Symcon Connect<br>
@@ -124,6 +124,10 @@ ruft die Daten der Netatmo-Aircare-Produkte ab. Wird automatisch zyklisch durch 
 |                           |          |              | |
 | Webhook registrieren      | boolean  | false        | Webhook bei Netatmo registrieren (nur mit Entwickler-Schlüssel), siehe unten |
 | Basis-URL                 | string   |              | Basis-URL des Webhooks; leer = Connect-URL. Der Webhook ist `<Basis-URL>/hook/NetatmoAircareIO/event` |
+|                           |          |              | |
+| API-Aufrufe sammeln       | boolean  | true         | Daten zu den API-Aufrufen in einem Medienobjekt sammeln _[1]_ |
+
+_[1]_: Panel _Protokollierung und Debug_: hier stehen auch die Schaltflächen zum Anzeigen bzw. Löschen der API-Aufruf-Statistik (sofern aktiviert) sowie zum befristeten unmaskierten Anzeigen von Geheimnissen im Debug (Fehlersuche).
 
 **Webhook (noch unvollständig)**: Netatmo kann Ereignisse per Webhook senden. Die Meldungen werden geprüft (Signatur mit dem Client-Secret) und im Debug der I/O-Instanz ausgegeben, aber noch **nicht ausgewertet**, da der Aufbau der Meldungen für Aircare-Geräte noch unbekannt ist. Wer ein Gerät hat und Meldungen empfängt: bitte den Debug (bzw. _Registrierte Webhooks anzeigen_ mit den zuletzt empfangenen Daten) an den Autor schicken.
 Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dieses Modul eine eigene App verwendet werden (nicht dieselbe wie z. B. für NetatmoWeather oder NetatmoSecurity).
@@ -134,8 +138,9 @@ Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dies
 | :--------------------------- | :----------- |
 | bei Netatmo anmelden         | Anmeldung bei Netatmo; der Login-Link ist eine Stunde gültig und nur einmal verwendbar (danach die Instanz-Konfiguration neu laden) |
 | Aktualisiere Daten           | führt eine sofortige Aktualisierung durch |
-| Experten-Bereich             | Webhook registrieren/löschen, registrierte Webhooks und zuletzt empfangene Daten anzeigen, Token löschen, Refresh-Token manuell setzen, API-Statistik |
-| Information                  | u. a. _Geheimnisse im Debug anzeigen_: Client-Secret, Token und Codes erscheinen im Debug normalerweise maskiert (`***`); hiermit für eine wählbare Dauer im Klartext |
+| Experten-Bereich             | Webhook registrieren/löschen, registrierte Webhooks und zuletzt empfangene Daten anzeigen, Token löschen, Refresh-Token manuell setzen, Modul-Informationen, Ressourcenverbrauch |
+
+Client-Secret, Token und Codes erscheinen im Debug normalerweise maskiert (`***`). Im Panel „Protokollierung und Debug“ lassen sie sich für eine einstellbare Zeit im Klartext anzeigen.
 
 ### NetatmoAircareConfig
 
@@ -143,10 +148,16 @@ Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dies
 
 | Eigenschaft               | Typ     | Standardwert | Beschreibung |
 | :------------------------ | :------ | :----------- | :----------- |
-| Kategorie                 | integer | 0            | Kategorie im Objektbaum, unter dem die Instanzen angelegt werden _[1]_ |
+| Kategorie                 | integer | 0            | Kategorie im Objektbaum, unter dem die Instanzen angelegt werden _[2]_ |
 | Produkte                  | list    |              | Liste der verfügbaren Produkte |
 
-_[1]_: nur bis IPS-Version 7 vorhanden, danach ist eine Einstellmöglichkeit Bestandteil des Standard-Konfigurators
+_[2]_: nur bis IPS-Version 7 vorhanden, danach ist eine Einstellmöglichkeit Bestandteil des Standard-Konfigurators
+
+#### Schaltflächen
+
+| Bezeichnung                  | Beschreibung |
+| :--------------------------- | :----------- |
+| Experten-Bereich             | Modul-Informationen, Ressourcenverbrauch |
 
 ### NetatmoAircareSensor
 
@@ -170,10 +181,23 @@ werden vom Konfigurator beim Anlegen der Instanz gesetzt.
 | with_minmax              | boolean  | false        | Ausgabe von Min/Max-Wert (Temperatur) |
 |                          |          |              | |
 | minutes2fail             | integer  | 30           | Dauer, bis die Kommunikation als gestört gilt |
+|                          |          |              | |
+| use_presentation         | boolean  | _[3]_        | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0) _[3]_ |
+
+_[3]_: Darstellungen statt Variablenprofilen<br>
+Variablen erhalten statt der Variablenprofile eine Darstellung (_Wertanzeige_, bei Auswahlwerten mit Texten und Farben, negative Werte in roter Schrift), ebenso die Variablen mit Standardprofilen (`~Alert.Reversed`, `~UnixTimestamp`, `~UnixTimestampTime`).
+Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft).
+Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Eine eigene Darstellung bzw. ein eigenes Profil an einer Variable hat Vorrang.
+
+#### Schaltflächen
+
+| Bezeichnung                  | Beschreibung |
+| :--------------------------- | :----------- |
+| Experten-Bereich             | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen, Modul-Informationen, Ressourcenverbrauch |
 
 ### Variablenprofile
 
-Es werden folgende Variablenprofile angelegt:
+Es werden folgende Variablenprofile angelegt (nur ohne Darstellungen, s. _[3]_):
 * Integer<br>
 NetatmoAircare.CO2, NetatmoAircare.Index, NetatmoAircare.Noise, NetatmoAircare.WifiStrength
 

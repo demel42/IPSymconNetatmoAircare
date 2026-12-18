@@ -68,6 +68,18 @@ class NetatmoAircareSensor extends IPSModule
         return $r;
     }
 
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
+    }
+
     public function ApplyChanges()
     {
         parent::ApplyChanges();

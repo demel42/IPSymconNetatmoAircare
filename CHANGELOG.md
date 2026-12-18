@@ -1,5 +1,13 @@
 # Versions-Historie
 
+- 1.20.1 @ 18.12.2026 11:16
+  - Fix: Text des WLAN-Signals fehlte bei Darstellungen (ohne Variablenprofil)
+  - update submodule CommonStubs
+    - Darstellungen: Dauer, Datenrate
+    - AdjustAction() stellt die Darstellung passend zur Aktion um
+    - CheckVarProfile4Value(): Texte auch ohne angelegtes Variablenprofil (Darstellungen)
+    - bestehende Instanzen behalten beim Update die Variablenprofile (über `Migrate()`)
+
 - 1.20 @ 16.12.2026 14:43
   - Neu: optional Darstellungen statt Variablenprofilen (ab Symcon 9.0; Voreinstellung bei neuen Instanzen); bei Darstellungen werden keine Variablenprofile mehr angelegt, nicht mehr benutzte lassen sich im Experten-Bereich löschen
   - Änderung: Konfigurationsformular: Panel „Protokollierung und Debug“ (API-Aufrufe sammeln, Geheimnisse im Debug anzeigen), Modul-Informationen und Ressourcenverbrauch im Experten-Bereich, Version in der Kopfzeile

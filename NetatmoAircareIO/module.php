@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class NetatmoAircareIO extends IPSModule
+class NetatmoAircareIO extends IPSModuleStrict
 {
     use NetatmoAircare\StubsCommonLib;
     use NetatmoAircareLocalLib;
@@ -23,7 +23,7 @@ class NetatmoAircareIO extends IPSModule
 
     private $SemaphoreID;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -37,7 +37,7 @@ class NetatmoAircareIO extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -72,16 +72,16 @@ class NetatmoAircareIO extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELSHUTDOWN);
     }
 
-    public function Destroy()
+    public function Destroy(): void
     {
         if (IPS_InstanceExists($this->InstanceID) == false) {
-            $this->CleanupHook();
-            $this->CleanupOAuth();
+            $this->CommonCleanupHook();
+            $this->CommonCleanupOAuth();
         }
         parent::Destroy();
     }
 
-    private function CheckModuleConfiguration()
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -142,19 +142,19 @@ class NetatmoAircareIO extends IPSModule
         return $r;
     }
 
-    public function MessageSink($tstamp, $senderID, $message, $data)
+    public function MessageSink(int $tstamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
             $oauth_type = $this->ReadPropertyInteger('OAuth_Type');
             if ($oauth_type == self::$CONNECTION_OAUTH) {
-                $this->RegisterOAuth($this->oauthIdentifer);
+                $this->CommonRegisterOAuth($this->oauthIdentifer);
             }
             if ($oauth_type == self::$CONNECTION_DEVELOPER) {
                 $hook = $this->ReadPropertyString('hook');
                 if ($hook != '') {
-                    $this->RegisterHook($hook);
+                    $this->CommonRegisterHook($hook);
                 }
             }
             $module_disable = $this->ReadPropertyBoolean('module_disable');
@@ -172,7 +172,7 @@ class NetatmoAircareIO extends IPSModule
         }
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -226,12 +226,12 @@ class NetatmoAircareIO extends IPSModule
 
         if (IPS_GetKernelRunlevel() == KR_READY) {
             if ($oauth_type == self::$CONNECTION_OAUTH) {
-                $this->RegisterOAuth($this->oauthIdentifer);
+                $this->CommonRegisterOAuth($this->oauthIdentifer);
             }
             if ($oauth_type == self::$CONNECTION_DEVELOPER) {
                 $hook = $this->ReadPropertyString('hook');
                 if ($hook != '') {
-                    $this->RegisterHook($hook);
+                    $this->CommonRegisterHook($hook);
                 }
                 $register_webhook = $this->ReadPropertyBoolean('register_webhook');
                 if ($register_webhook) {
@@ -244,7 +244,7 @@ class NetatmoAircareIO extends IPSModule
         }
     }
 
-    protected function ProcessHookData()
+    protected function ProcessHookData(): void
     {
         $this->SendDebug(__FUNCTION__, '_SERVER=' . $this->MaskDebug($_SERVER), 0);
         $this->SendDebug(__FUNCTION__, '_GET=' . $this->MaskDebug($_GET), 0);
@@ -500,7 +500,7 @@ class NetatmoAircareIO extends IPSModule
         return $access_token;
     }
 
-    protected function ProcessOAuthData()
+    protected function ProcessOAuthData(): void
     {
         if (isset($_GET['code']) == false) {
             $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskDebug($_GET), 0);
@@ -850,7 +850,7 @@ class NetatmoAircareIO extends IPSModule
         return $r;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -865,21 +865,30 @@ class NetatmoAircareIO extends IPSModule
         }
     }
 
-    private function SetUpdateInterval()
+    private function SetUpdateInterval(): void
     {
         $min = $this->ReadPropertyInteger('UpdateDataInterval');
         $msec = $min > 0 ? $min * 1000 * 60 : 0;
         $this->MaintainTimer('UpdateData', $msec);
     }
 
-    public function ForwardData($data)
+    public function ForwardData(string $data): string
+    {
+        return $this->DataFlowEncodeResult($this->ProcessForwardData($data));
+    }
+
+    private function ProcessForwardData(string $data): string
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
-            return;
+            return '';
         }
 
-        $jdata = @json_decode((string) $data, true);
+        $jdata = $this->DataFlowDecode($data);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'invalid data => skip', 0);
+            return '';
+        }
         $this->SendDebug(__FUNCTION__, 'data=' . print_r($jdata, true), 0);
 
         $ret = '';
@@ -905,7 +914,7 @@ class NetatmoAircareIO extends IPSModule
         return $this->GetConnectUrl() . $this->ReadPropertyString('hook') . '/oauth';
     }
 
-    private function HasValidAccessToken()
+    private function HasValidAccessToken(): bool
     {
         $jtoken = @json_decode((string) $this->GetBuffer('ApiAccessToken'), true);
         $access_token = $jtoken['access_token'] ?? '';
@@ -913,7 +922,7 @@ class NetatmoAircareIO extends IPSModule
         return $access_token != '' && $expiration > time();
     }
 
-    private function OAuthStep2($data)
+    private function OAuthStep2($data): bool
     {
         if (isset($data['code']) == false) {
             $this->SendDebug(__FUNCTION__, 'item "code" ist missing in data=' . $this->MaskDebug($data), 0);
@@ -1124,7 +1133,7 @@ class NetatmoAircareIO extends IPSModule
         return $access_token;
     }
 
-    private function UpdateData()
+    private function UpdateData(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             if ($this->GetStatus() == self::$IS_NOLOGIN) {
@@ -1197,7 +1206,7 @@ class NetatmoAircareIO extends IPSModule
             'Buffer' => $data,
         ];
         $this->SendDebug(__FUNCTION__, 'SendDataToChildren(' . print_r($sdata, true) . ')', 0);
-        $this->SendDataToChildren(json_encode($sdata));
+        $this->CommonSendDataToChildren($sdata);
 
         $this->SetMultiBuffer('LastData', $data);
 
@@ -1206,7 +1215,7 @@ class NetatmoAircareIO extends IPSModule
         $this->SetUpdateInterval();
     }
 
-    private function ClearToken()
+    private function ClearToken(): void
     {
         $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear refresh_token=' . $refresh_token), 0);
@@ -1217,7 +1226,7 @@ class NetatmoAircareIO extends IPSModule
         $this->SetBuffer('ApiAccessToken', '');
     }
 
-    private function SetRefreshToken($refresh_token)
+    private function SetRefreshToken($refresh_token): void
     {
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('set refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
@@ -1250,7 +1259,7 @@ class NetatmoAircareIO extends IPSModule
         return $webhook_baseurl . $hook . '/event';
     }
 
-    private function ProcessHook_Event()
+    private function ProcessHook_Event(): void
     {
         $data = (string) file_get_contents('php://input');
         $this->SendDebug(__FUNCTION__, 'method=' . ($_SERVER['REQUEST_METHOD'] ?? '') . ', data="' . $data . '"', 0);
@@ -1302,7 +1311,7 @@ class NetatmoAircareIO extends IPSModule
         }
     }
 
-    private function AddWebhook()
+    private function AddWebhook(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -1323,7 +1332,7 @@ class NetatmoAircareIO extends IPSModule
         $this->do_AddWebhook($access_token);
     }
 
-    private function do_WebhookRequest($access_token, $mode, $postdata, &$jdata)
+    private function do_WebhookRequest($access_token, $mode, $postdata, &$jdata): bool
     {
         $header = [
             'Accept: application/json',
@@ -1359,7 +1368,7 @@ class NetatmoAircareIO extends IPSModule
         return true;
     }
 
-    private function do_AddWebhook($access_token)
+    private function do_AddWebhook($access_token): void
     {
         $register_webhook = $this->ReadPropertyBoolean('register_webhook');
         if ($register_webhook == false) {
@@ -1412,7 +1421,7 @@ class NetatmoAircareIO extends IPSModule
         $this->SetBuffer('WebhookRegistered', $webhook_url);
     }
 
-    private function DropWebhook()
+    private function DropWebhook(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -1430,7 +1439,7 @@ class NetatmoAircareIO extends IPSModule
         }
     }
 
-    private function ListWebhooks()
+    private function ListWebhooks(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);

@@ -1,5 +1,16 @@
 # Versions-Historie
 
+- 2.0 @ 20.12.2026 13:33
+  - Änderung: Umstellung auf die Basisklasse `IPSModuleStrict`
+    - die Statusvariablen sind schreibgeschützt, `SetValue()` aus eigenen Skripten ist nicht mehr möglich
+    - WebHook und OAuth werden direkt bei Symcon registriert; die bisherigen Einträge in der WebHook- bzw. OAuth-Control werden automatisch entfernt
+    - die übergeordnete Instanz wird beim Anlegen über die Konsole vorgeschlagen
+  - Änderung: Mindestversion Symcon 8.2
+  - interne Änderungen
+  - update submodule CommonStubs
+    - Unterstützung von `IPSModuleStrict`
+    - Hilfsfunktionen für den Datenfluss (HEX-Kodierung bei `IPSModuleStrict`)
+
 - 1.20.1 @ 18.12.2026 11:16
   - Fix: Text des WLAN-Signals fehlte bei Darstellungen (ohne Variablenprofil)
   - update submodule CommonStubs

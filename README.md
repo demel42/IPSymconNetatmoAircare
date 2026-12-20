@@ -1,6 +1,6 @@
 # IPSymconNetatmoAircare
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -23,7 +23,7 @@ Anschluss der Geräte, die von Netatmo unter dem Beriff _Aircare_ zusammengefass
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 8.0
+ - Symcon ab Version 8.2
  - ein Netatmo Aircare-Modul
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
  - IP-Symcon Connect<br>
@@ -32,6 +32,8 @@ Anschluss der Geräte, die von Netatmo unter dem Beriff _Aircare_ zusammengefass
    Achtung: diese App ist nur für den Zugriff auf Netatmo-Aircare-Produkte gedacht; das Modul benutzt den Scope _read_homecoach_.<br>
    Eine gleichzeitige Benutzung der gleichen Netatmo-App für andere Bereiche (z.B. Weather) stört sich gegenseitig.<br>
    Die Angabe des WebHook in der App-Definition ist nicht erforderlich, das führt das IO-Modul selbst durch.
+
+Hinweis: Die Statusvariablen werden ausschließlich vom Modul beschrieben; ein `SetValue()` aus eigenen Skripten auf diese Variablen ist nicht möglich (ab Version 2.0).
 
 ## 3. Installation
 

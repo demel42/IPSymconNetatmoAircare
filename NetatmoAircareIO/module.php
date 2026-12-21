@@ -133,7 +133,7 @@ class NetatmoAircareIO extends IPSModuleStrict
                 break;
             case self::$CONNECTION_OAUTH:
                 $this->SendDebug(__FUNCTION__, '"oauth_type" ' . $oauth_type . '(OAUTH) is not currently operational', 0);
-                $r[] = $this->Translate('Connection type \'via IP-Symcon Connect\' is currently not operational');
+                $r[] = $this->Translate('Connection type \'via Symcon Connect\' is currently not operational');
                 break;
             default:
                 break;
@@ -555,7 +555,7 @@ class NetatmoAircareIO extends IPSModuleStrict
                     'value'   => self::$CONNECTION_UNDEFINED
                 ],
                 [
-                    'caption' => 'via IP-Symcon Connect (not operational)',
+                    'caption' => 'via Symcon Connect (not operational)',
                     'value'   => self::$CONNECTION_OAUTH
                 ],
                 [
@@ -574,14 +574,11 @@ class NetatmoAircareIO extends IPSModuleStrict
                 ];
                 $items[] = [
                     'type'    => 'ValidationTextBox',
+                    'width'   => '450px',
                     'name'    => 'Netatmo_User',
                     'caption' => 'Username'
                 ];
-                $items[] = [
-                    'type'    => 'ValidationTextBox',
-                    'name'    => 'Netatmo_Password',
-                    'caption' => 'Password'
-                ];
+                $items[] = $this->GetSecretFormItem('Netatmo_Password', 'Password', ['width' => '450px']);
             }
             $items[] = [
                 'type'    => 'Label',
@@ -589,27 +586,21 @@ class NetatmoAircareIO extends IPSModuleStrict
             ];
             $items[] = [
                 'type'    => 'ValidationTextBox',
+                'width'   => '450px',
                 'name'    => 'Netatmo_Client',
                 'caption' => 'Client ID'
             ];
-            $items[] = [
-                'type'    => 'ValidationTextBox',
-                'width'   => '400px',
-                'name'    => 'Netatmo_Secret',
-                'caption' => 'Client Secret'
-            ];
+            $items[] = $this->GetSecretFormItem('Netatmo_Secret', 'Client Secret', ['width' => '450px']);
             if (defined('GRANT_PASSWORD') == false) {
                 if ($this->GetConnectUrl() == false) {
                     $items[] = [
                         'type'    => 'Label',
                         'caption' => 'Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually. Alternatively, the refresh token can be entered manually; see expert panel.',
                     ];
+                    // nur der Zustand, nicht der Token selbst
                     $items[] = [
-                        'type'    => 'ValidationTextBox',
-                        'width'   => '600px',
-                        'caption' => 'Refresh token',
-                        'value'   => $this->ReadAttributeString('ApiRefreshToken'),
-                        'enabled' => false,
+                        'type'    => 'Label',
+                        'caption' => $this->ReadAttributeString('ApiRefreshToken') != '' ? 'Refresh token: present' : 'Refresh token: not present - please set it in the expert area',
                     ];
                 } else {
                     $captions = [
@@ -677,7 +668,7 @@ class NetatmoAircareIO extends IPSModuleStrict
             $captions = [
                 'Push "Login at Netatmo" in the action part of this configuration form.',
                 'At the webpage from Netatmo log in with your Netatmo username and password.',
-                'If the connection to IP-Symcon was successfull you get the message: "Netatmo successfully connected!". Close the browser window.',
+                'If the connection to Symcon was successfull you get the message: "Netatmo successfully connected!". Close the browser window.',
                 'Return to this configuration form.',
             ];
             foreach ($captions as $caption) {

@@ -140,7 +140,7 @@ Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dies
 | :--------------------------- | :----------- |
 | bei Netatmo anmelden         | Anmeldung bei Netatmo; der Login-Link ist eine Stunde gültig und nur einmal verwendbar (danach die Instanz-Konfiguration neu laden) |
 | Aktualisiere Daten           | führt eine sofortige Aktualisierung durch |
-| Experten-Bereich             | Webhook registrieren/löschen, registrierte Webhooks und zuletzt empfangene Daten anzeigen, Token löschen, Refresh-Token manuell setzen, Modul-Informationen, Ressourcenverbrauch |
+| Experten-Bereich             | Webhook registrieren/löschen, registrierte Webhooks und zuletzt empfangene Daten anzeigen, Token löschen, Refresh-Token manuell setzen (Modul-Informationen und Ressourcenverbrauch im Panel _Protokollierung und Debug_) |
 
 Client-Secret, Token und Codes erscheinen im Debug normalerweise maskiert (`***`). Im Panel „Protokollierung und Debug“ lassen sie sich für eine einstellbare Zeit im Klartext anzeigen.
 

@@ -1,7 +1,8 @@
 # Versions-Historie
 
-- 2.1.2 @ 22.12.2026 11:30
+- 2.1.2 @ 22.12.2026 11:32
   - Änderung: IO – eine Webhook-Meldung mit falscher Signatur wird nur noch im Debug vermerkt, nicht mehr im Log
+  - Änderung: IO – Debug-Ausgabe der Webhook-Meldungen maskiert Zugangsdaten
 
 - 2.1.1 @ 22.12.2026 11:15
   - Fix: IO – ein Aufruf der OAuth-Rückmeldung ohne oder mit ungültigem Code verwirft eine bestehende Anmeldung nicht mehr

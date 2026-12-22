@@ -120,7 +120,7 @@ ruft die Daten der Netatmo-Aircare-Produkte ab. Wird automatisch zyklisch durch 
 | :------------------------ | :------  | :----------- | :----------- |
 | Verbindungstyp            | integer  | 0            | _Netatmo über Symcon Connect_ oder _Netatmo Entwickler-Schlüssel_ |
 |                           |          |              | |
-| Netatmo-Zugangsdaten      | string   |              | Benutzername und Passwort von https://my.netatmo.com sowie Client-ID und -Secret von https://dev.netatmo.com; Passwort und Client-Secret werden verdeckt angezeigt und lassen sich mit _einblenden_ lesen |
+| Netatmo-Zugangsdaten      | string   |              | Client-ID und -Secret von https://dev.netatmo.com; das Client-Secret wird verdeckt angezeigt und lässt sich mit _einblenden_ lesen |
 |                           |          |              | |
 | Aktualisiere Daten ...    | integer  | 5            | Aktualisierungsintervall, Angabe in Minuten |
 |                           |          |              | |

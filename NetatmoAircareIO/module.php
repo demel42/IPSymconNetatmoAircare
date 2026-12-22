@@ -43,10 +43,6 @@ class NetatmoAircareIO extends IPSModuleStrict
 
         $this->RegisterPropertyBoolean('module_disable', false);
 
-        if (defined('GRANT_PASSWORD')) {
-            $this->RegisterPropertyString('Netatmo_User', '');
-            $this->RegisterPropertyString('Netatmo_Password', '');
-        }
         $this->RegisterPropertyString('Netatmo_Client', '');
         $this->RegisterPropertyString('Netatmo_Secret', '');
 
@@ -92,18 +88,6 @@ class NetatmoAircareIO extends IPSModuleStrict
                 $r[] = $this->Translate('Connection type must be set');
                 break;
             case self::$CONNECTION_DEVELOPER:
-                if (defined('GRANT_PASSWORD')) {
-                    $user = $this->ReadPropertyString('Netatmo_User');
-                    if ($user == '') {
-                        $this->SendDebug(__FUNCTION__, '"Netatmo_User" is needed', 0);
-                        $r[] = $this->Translate('Username must be specified');
-                    }
-                    $password = $this->ReadPropertyString('Netatmo_Password');
-                    if ($password == '') {
-                        $this->SendDebug(__FUNCTION__, '"Netatmo_Password" is needed', 0);
-                        $r[] = $this->Translate('Password must be specified');
-                    }
-                }
                 $client_id = $this->ReadPropertyString('Netatmo_Client');
                 if ($client_id == '') {
                     $this->SendDebug(__FUNCTION__, '"Netatmo_Client" is needed', 0);
@@ -427,7 +411,6 @@ class NetatmoAircareIO extends IPSModuleStrict
         $jdata = $this->Call4AccessToken(['code' => $code]);
         if ($jdata == false) {
             $this->SendDebug(__FUNCTION__, 'got no token', 0);
-            $this->SetBuffer('ApiAccessToken', '');
             return false;
         }
         $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
@@ -502,23 +485,38 @@ class NetatmoAircareIO extends IPSModuleStrict
 
     protected function ProcessOAuthData(): void
     {
-        if (isset($_GET['code']) == false) {
+        $oldStatus = $this->GetStatus();
+
+        $code = (string) ($_GET['code'] ?? '');
+        if ($code == '') {
             $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskDebug($_GET), 0);
-            $this->WriteAttributeString('ApiRefreshToken', '');
-            $this->SetBuffer('ApiAccessToken', '');
-            $this->MaintainTimer('UpdateData', 0);
-            $this->MaintainStatus(self::$IS_NOLOGIN);
+            $this->OAuthFailed('code missing', $oldStatus);
             return;
         }
-        $refresh_token = $this->FetchRefreshToken($_GET['code']);
+        $refresh_token = $this->FetchRefreshToken($code);
         if ($refresh_token === false) {
-            $refresh_token = '';
+            $this->OAuthFailed('got no token', $oldStatus);
+            return;
         }
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         if ($this->GetStatus() == self::$IS_NOLOGIN) {
             $this->MaintainTimer('UpdateData', 1000);
             $this->MaintainStatus(IS_ACTIVE);
+        }
+    }
+
+    // ein fehlgeschlagener Login (fehlender oder ungültiger Code) verwirft eine bestehende Anmeldung nicht
+    private function OAuthFailed(string $reason, int $oldStatus): void
+    {
+        if ($this->ReadAttributeString('ApiRefreshToken') == '') {
+            $this->SendDebug(__FUNCTION__, 'login via Symcon Connect failed (' . $reason . ')', 0);
+            $this->SetBuffer('ApiAccessToken', '');
+            $this->MaintainTimer('UpdateData', 0);
+            $this->MaintainStatus(self::$IS_NOLOGIN);
+        } else {
+            $this->SendDebug(__FUNCTION__, 'login via Symcon Connect failed (' . $reason . '), keep existing login', 0);
+            $this->MaintainStatus($oldStatus);
         }
     }
 
@@ -567,19 +565,6 @@ class NetatmoAircareIO extends IPSModuleStrict
 
         if ($oauth_type == self::$CONNECTION_DEVELOPER) {
             $items = [];
-            if (defined('GRANT_PASSWORD')) {
-                $items[] = [
-                    'type'    => 'Label',
-                    'caption' => 'Netatmo-Account from https://my.netatmo.com'
-                ];
-                $items[] = [
-                    'type'    => 'ValidationTextBox',
-                    'width'   => '450px',
-                    'name'    => 'Netatmo_User',
-                    'caption' => 'Username'
-                ];
-                $items[] = $this->GetSecretFormItem('Netatmo_Password', 'Password', ['width' => '450px']);
-            }
             $items[] = [
                 'type'    => 'Label',
                 'caption' => 'Netatmo-Connect from https://dev.netatmo.com'
@@ -591,32 +576,30 @@ class NetatmoAircareIO extends IPSModuleStrict
                 'caption' => 'Client ID'
             ];
             $items[] = $this->GetSecretFormItem('Netatmo_Secret', 'Client Secret', ['width' => '450px']);
-            if (defined('GRANT_PASSWORD') == false) {
-                if ($this->GetConnectUrl() == false) {
+            if ($this->GetConnectUrl() == false) {
+                $items[] = [
+                    'type'    => 'Label',
+                    'caption' => 'Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually. Alternatively, the refresh token can be entered manually; see expert panel.',
+                ];
+                // nur der Zustand, nicht der Token selbst
+                $items[] = [
+                    'type'    => 'Label',
+                    'caption' => $this->ReadAttributeString('ApiRefreshToken') != '' ? 'Refresh token: present' : 'Refresh token: not present - please set it in the expert area',
+                ];
+            } else {
+                $captions = [
+                    'Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually.',
+                    '',
+                    'Push "Login at Netatmo" in the action part of this configuration form.',
+                    'At the webpage from Netatmo log in with your Netatmo username and password.',
+                    'If the connection was successfull you get the message: "Login was successful". Close the browser window.',
+                    'Return to this configuration form.',
+                ];
+                foreach ($captions as $caption) {
                     $items[] = [
                         'type'    => 'Label',
-                        'caption' => 'Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually. Alternatively, the refresh token can be entered manually; see expert panel.',
+                        'caption' => $caption,
                     ];
-                    // nur der Zustand, nicht der Token selbst
-                    $items[] = [
-                        'type'    => 'Label',
-                        'caption' => $this->ReadAttributeString('ApiRefreshToken') != '' ? 'Refresh token: present' : 'Refresh token: not present - please set it in the expert area',
-                    ];
-                } else {
-                    $captions = [
-                        'Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually.',
-                        '',
-                        'Push "Login at Netatmo" in the action part of this configuration form.',
-                        'At the webpage from Netatmo log in with your Netatmo username and password.',
-                        'If the connection was successfull you get the message: "Login was successful". Close the browser window.',
-                        'Return to this configuration form.',
-                    ];
-                    foreach ($captions as $caption) {
-                        $items[] = [
-                            'type'    => 'Label',
-                            'caption' => $caption,
-                        ];
-                    }
                 }
             }
             $formElements[] = [
@@ -1050,22 +1033,9 @@ class NetatmoAircareIO extends IPSModuleStrict
                 } else {
                     $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
                     if ($refresh_token == '') {
-                        if (defined('GRANT_PASSWORD')) {
-                            $user = $this->ReadPropertyString('Netatmo_User');
-                            $password = $this->ReadPropertyString('Netatmo_Password');
-                            $postdata = [
-                                'grant_type'    => 'password',
-                                'client_id'     => $client_id,
-                                'client_secret' => $client_secret,
-                                'username'      => $user,
-                                'password'      => $password,
-                                'scope'         => implode(' ', self::$scopes),
-                            ];
-                        } else {
-                            $this->SendDebug(__FUNCTION__, 'grant_type "password" is not longer supported, set "refresh_token" manually', 0);
-                            $this->MaintainStatus(self::$IS_NOLOGIN);
-                            return false;
-                        }
+                        $this->SendDebug(__FUNCTION__, 'grant_type "password" is not longer supported, set "refresh_token" manually', 0);
+                        $this->MaintainStatus(self::$IS_NOLOGIN);
+                        return false;
                     } else {
                         $postdata = [
                             'grant_type'    => 'refresh_token',

@@ -131,7 +131,7 @@ ruft die Daten der Netatmo-Aircare-Produkte ab. Wird automatisch zyklisch durch 
 
 _[1]_: Panel _Protokollierung und Debug_: hier stehen auch die Schaltflächen zum Anzeigen bzw. Löschen der API-Aufruf-Statistik (sofern aktiviert) sowie zum befristeten unmaskierten Anzeigen von Geheimnissen im Debug (Fehlersuche).
 
-**Webhook (noch unvollständig)**: Netatmo kann Ereignisse per Webhook senden. Die Meldungen werden geprüft (Signatur mit dem Client-Secret) und im Debug der I/O-Instanz ausgegeben, aber noch **nicht ausgewertet**, da der Aufbau der Meldungen für Aircare-Geräte noch unbekannt ist. Wer ein Gerät hat und Meldungen empfängt: bitte den Debug (bzw. _Registrierte Webhooks anzeigen_ mit den zuletzt empfangenen Daten) an den Autor schicken.
+**Webhook (noch unvollständig)**: Netatmo kann Ereignisse per Webhook senden. Die Meldungen werden geprüft (Signatur mit dem Client-Secret) und im Debug der I/O-Instanz ausgegeben, aber noch **nicht ausgewertet**, da der Aufbau der Meldungen für Aircare-Geräte noch unbekannt ist. Wer ein Gerät hat und Meldungen empfängt: bitte den Debug (bzw. _Registrierte Webhooks anzeigen_ mit den zuletzt empfangenen Daten) an den Autor schicken. Nachrichten über 64 KB werden abgewiesen.
 Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dieses Modul eine eigene App verwendet werden (nicht dieselbe wie z. B. für NetatmoWeather oder NetatmoSecurity).
 
 #### Schaltflächen

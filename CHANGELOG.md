@@ -1,5 +1,8 @@
 # Versions-Historie
 
+- 2.1.3 @ 23.12.2026 14:46
+  - Fix: Größe der Daten im Netatmo-Webhook begrenzt
+
 - 2.1.2 @ 22.12.2026 11:32
   - Änderung: IO – eine Webhook-Meldung mit falscher Signatur wird nur noch im Debug vermerkt, nicht mehr im Log
   - Änderung: IO – Debug-Ausgabe der Webhook-Meldungen maskiert Zugangsdaten

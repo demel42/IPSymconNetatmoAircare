@@ -1,12 +1,12 @@
 {
 	"translations": {
 		"de": {
-			"__variableprofile__": "NetatmoAircare.WifiStrength",
+			"__variableprofile: NetatmoAircare.WifiStrength__": "",
 			"low": "niedrig",
 			"average": "mittel",
 			"high": "hoch",
 
-			"__variableprofile__": "NetatmoAircare.Index",
+			"__variableprofile: NetatmoAircare.Index__": "",
 			"Healthy": "Gesund",
 			"Fine": "Gut",
 			"Fair": "in Ordnung",

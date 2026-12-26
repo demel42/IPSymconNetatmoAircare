@@ -133,6 +133,7 @@ _[1]_: Panel _Protokollierung und Debug_: hier stehen auch die Schaltflächen zu
 
 **Webhook (noch unvollständig)**: Netatmo kann Ereignisse per Webhook senden. Die Meldungen werden geprüft (Signatur mit dem Client-Secret) und im Debug der I/O-Instanz ausgegeben, aber noch **nicht ausgewertet**, da der Aufbau der Meldungen für Aircare-Geräte noch unbekannt ist. Wer ein Gerät hat und Meldungen empfängt: bitte den Debug (bzw. _Registrierte Webhooks anzeigen_ mit den zuletzt empfangenen Daten) an den Autor schicken. Nachrichten über 64 KB werden abgewiesen.
 Da _Webhook löschen_ alle Webhooks einer Netatmo-App entfernt, sollte für dieses Modul eine eigene App verwendet werden (nicht dieselbe wie z. B. für NetatmoWeather oder NetatmoSecurity).
+Ist der WebHook nicht registriert oder einer anderen Instanz zugeordnet, weist ein Hinweis oben im Formular darauf hin.
 
 #### Schaltflächen
 
@@ -159,7 +160,7 @@ _[2]_: nur bis IPS-Version 7 vorhanden, danach ist eine Einstellmöglichkeit Bes
 
 | Bezeichnung                  | Beschreibung |
 | :--------------------------- | :----------- |
-| Experten-Bereich             | Modul-Informationen, Ressourcenverbrauch |
+| Modul-Informationen, Ressourcenverbrauch | Panel _Protokollierung und Debug_ |
 
 ### NetatmoAircareSensor
 
@@ -195,7 +196,8 @@ Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden 
 
 | Bezeichnung                  | Beschreibung |
 | :--------------------------- | :----------- |
-| Experten-Bereich             | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen, Modul-Informationen, Ressourcenverbrauch |
+| Experten-Bereich             | Variablenprofile erneut einrichten bzw. nicht mehr benutzte löschen |
+| Modul-Informationen, Ressourcenverbrauch | Panel _Protokollierung und Debug_ |
 
 ### Variablenprofile
 

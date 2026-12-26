@@ -270,6 +270,8 @@ class NetatmoAircareSensor extends IPSModuleStrict
             'caption' => 'Processing information'
         ];
 
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements());
+
         return $formElements;
     }
 
@@ -292,7 +294,6 @@ class NetatmoAircareSensor extends IPSModuleStrict
             'expanded'  => false,
             'items'     => [
                 $this->GetInstallVarProfilesFormItem(),
-                $this->GetInformationFormItem(),
             ],
         ];
 

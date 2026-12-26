@@ -3,7 +3,7 @@
 		"de": {
 			"Netatmo Aircare I/O": "Netatmo Aircare I/O",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Client-ID must be specified": "Client-ID muss angegeben sein",
 			"Client-Secret must be specified": "Client-Secret  muss angegeben sein",
 			"Connection type 'via Symcon Connect' is currently not operational": "Verbindungstyp 'über Symcon Connect' ist derzeit nicht funktionsfähig",

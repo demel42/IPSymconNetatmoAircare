@@ -4,7 +4,7 @@
 			"Netatmo Aircare": "Netamo Luftüberwachung",
 			"Netatmo Room air sensor": "Netatmo Raumluftsensor",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Product-Type must be specified": "Produkt-Typ muss angegeben sein",
 			"Product-ID must be specified": "Produkt-ID muss angegeben sein",
 
@@ -22,7 +22,6 @@
 
 			"optional weather data": "optionale Wetterdaten",
 			"absolute pressure": "absoluter Luftdruck",
-			"absolute humidity": "absolute Luftfeuchte",
 			"Dewpoint": "Taupunkt",
 			"Heatindex": "Hitzeindex",
 			"Min/Max of temperature": "Temperatur-Minimun/Maximum",

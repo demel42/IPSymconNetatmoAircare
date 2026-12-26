@@ -221,7 +221,7 @@ class NetatmoAircareConfig extends IPSModuleStrict
             'name'    => 'products',
             'caption' => 'Products',
 
-            'rowCount' => count($entries),
+            'rowCount' => $this->FormRowCount($entries),
 
             'add'    => false,
             'delete' => false,
@@ -249,6 +249,8 @@ class NetatmoAircareConfig extends IPSModuleStrict
             'values' => $entries,
         ];
 
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements());
+
         return $formElements;
     }
 
@@ -264,15 +266,6 @@ class NetatmoAircareConfig extends IPSModuleStrict
 
             return $formActions;
         }
-
-        $formActions[] = [
-            'type'     => 'ExpansionPanel',
-            'caption'  => 'Expert area',
-            'expanded' => false,
-            'items'    => [
-                $this->GetInformationFormItem(),
-            ],
-        ];
 
         $formActions[] = $this->GetReferencesFormAction();
 
